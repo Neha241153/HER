@@ -1,0 +1,183 @@
+﻿@page "/Account/ConfirmEmail"
+
+@using System.Text
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.WebUtilities
+@using HER.Data
+
+@inject UserManager<ApplicationUser> UserManager
+@inject ILogger<ConfirmEmail> Logger
+@inject IdentityRedirectManager RedirectManager
+
+<PageTitle>Confirm Email | HER.</PageTitle>
+
+<section class="confirmation-page">
+    <div class="confirmation-card">
+        <h1>Confirm Email</h1>
+
+        @if (!string.IsNullOrWhiteSpace(statusMessage))
+        {
+            <p role="status">@statusMessage</p>
+        }
+
+        @if (confirmationErrors.Count > 0)
+        {
+            <div class="confirmation-errors">
+                <strong>Confirmation details:</strong>
+                @foreach (var error in confirmationErrors)
+                {
+                    <p>@error</p>
+                }
+            </div>
+        }
+
+        @if (emailConfirmed)
+        {
+            <a href="/Account/Login" class="confirmation-button">
+                SIGN IN
+            </a>
+        }
+        else
+        {
+            <a href="/Account/ResendEmailConfirmation">
+                Resend confirmation email
+            </a>
+        }
+    </div>
+</section>
+
+<style>
+    .confirmation-page {
+        min-height: 60vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 40px 20px;
+        background: #fcf9f6;
+        color: #493a35;
+    }
+
+    .confirmation-card {
+        width: 100%;
+        max-width: 550px;
+        padding: 35px;
+        background: white;
+        border: 1px solid #eadfd9;
+    }
+
+    .confirmation-card h1 {
+        font: 32px Georgia;
+        margin-bottom: 20px;
+    }
+
+    .confirmation-card p {
+        line-height: 1.7;
+        color: #88766e;
+    }
+
+    .confirmation-errors {
+        margin-top: 15px;
+        padding: 12px;
+        background: #fff0ef;
+        color: #9c4e4e;
+    }
+
+    .confirmation-button {
+        display: inline-block;
+        margin-top: 20px;
+        padding: 14px 22px;
+        background: #a77c72;
+        color: white;
+        text-decoration: none;
+        font-size: 12px;
+        font-weight: bold;
+        letter-spacing: 1px;
+    }
+</style>
+
+@code {
+    private string? statusMessage;
+    private bool emailConfirmed;
+    private List<string> confirmationErrors = new();
+
+    [SupplyParameterFromQuery]
+    private string? UserId { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Code { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (string.IsNullOrWhiteSpace(UserId) ||
+            string.IsNullOrWhiteSpace(Code))
+        {
+            statusMessage = "The confirmation link is incomplete.";
+            return;
+        }
+
+        try
+        {
+            var user = await UserManager.FindByIdAsync(UserId);
+
+            if (user == null)
+            {
+                statusMessage = "The account associated with this link was not found.";
+                return;
+            }
+
+            if (user.EmailConfirmed)
+            {
+                emailConfirmed = true;
+                statusMessage = "Your email is already confirmed.";
+                return;
+            }
+
+            var decodedCode = Encoding.UTF8.GetString(
+                WebEncoders.Base64UrlDecode(Code));
+
+            var result = await UserManager.ConfirmEmailAsync(
+                user,
+                decodedCode);
+
+            if (result.Succeeded)
+            {
+                emailConfirmed = true;
+                statusMessage = "Your email has been confirmed successfully.";
+
+                Logger.LogInformation(
+                    "Email successfully confirmed for user {UserId}",
+                    UserId);
+            }
+            else
+            {
+                statusMessage = "Email confirmation failed.";
+
+                foreach (var error in result.Errors)
+                {
+                    confirmationErrors.Add(
+                        $"{error.Code}: {error.Description}");
+                }
+
+                Logger.LogWarning(
+                    "Email confirmation failed for user {UserId}: {Errors}",
+                    UserId,
+                    string.Join("; ", confirmationErrors));
+            }
+        }
+        catch (FormatException ex)
+        {
+            statusMessage = "The confirmation link contains an invalid token.";
+
+            Logger.LogError(ex, "Invalid confirmation token format.");
+        }
+        catch (Exception ex)
+        {
+            statusMessage = "An unexpected error occurred during email confirmation.";
+
+            Logger.LogError(
+                ex,
+                "Email confirmation exception for user {UserId}",
+                UserId);
+        }
+    }
+}

@@ -1,0 +1,305 @@
+@page "/checkout"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = HER.Data.ApplicationRoles.Customer)]
+@rendermode InteractiveServer
+@using HER.Services
+@using System.ComponentModel.DataAnnotations
+@inject CartService CartServiceInstance
+@inject OrderService OrderService
+@inject StoreManagementService Store
+@inject OrderNotificationService OrderNotificationService
+@using HER.Data
+@using HER.Models
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<ApplicationUser> UserManager
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject ILogger<Checkout> Logger
+
+<PageTitle>Checkout | HER.</PageTitle>
+
+<div class="checkout-page">
+
+    <div class="checkout-heading">
+        <p>ALMOST YOURS</p>
+        <h1>Checkout</h1>
+        <span>Complete your details to place your order.</span>
+    </div>
+
+    @if (!string.IsNullOrEmpty(PlacedOrderNumber))
+    {
+        <div class="checkout-success">
+            <span class="success-mark">✓</span>
+            <p>ORDER CONFIRMED</p>
+            <h2>Thank you, @OrderDetails.FullName.</h2>
+            <p>Your order @PlacedOrderNumber has been placed successfully.</p>
+            @if (!string.IsNullOrWhiteSpace(NotificationMessage))
+            {
+                <p class="notification-note" role="status">@NotificationMessage</p>
+            }
+            <a href="/Account/Orders">View My Orders</a>
+            <a href="/shop">Continue Shopping</a>
+        </div>
+    }
+    else if (CartServiceInstance.Items.Count == 0)
+    {
+        <div class="checkout-empty">
+            <h2>Your cart is empty</h2>
+            <p>Add some beauty essentials before checkout.</p>
+            <a href="/shop">Explore Products</a>
+        </div>
+    }
+    else
+    {
+        <div class="checkout-layout">
+
+            <div class="checkout-form-container">
+                <h2>Delivery Information</h2>
+
+                <EditForm Model="@OrderDetails" OnValidSubmit="ValidateOrder">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+
+                    <div class="checkout-field">
+                        <label>Full Name</label>
+                        <InputText @bind-Value="OrderDetails.FullName"
+                                   placeholder="Enter your full name" />
+                        <ValidationMessage For="@(() => OrderDetails.FullName)" />
+                    </div>
+
+                    <div class="checkout-field">
+                        <label>Email Address</label>
+                        <InputText @bind-Value="OrderDetails.Email"
+                                   placeholder="example@email.com" />
+                        <ValidationMessage For="@(() => OrderDetails.Email)" />
+                    </div>
+
+                    <div class="checkout-field">
+                        <label>Phone Number</label>
+                        <InputText @bind-Value="OrderDetails.Phone"
+                                   placeholder="03XXXXXXXXX" />
+                        <ValidationMessage For="@(() => OrderDetails.Phone)" />
+                    </div>
+
+                    <div class="checkout-field">
+                        <label>Delivery Address</label>
+                        <InputTextArea @bind-Value="OrderDetails.Address"
+                                       placeholder="House number, street, area..." />
+                        <ValidationMessage For="@(() => OrderDetails.Address)" />
+                    </div>
+
+                    <div class="checkout-field">
+                        <label>City</label>
+                        <InputText @bind-Value="OrderDetails.City"
+                                   placeholder="Enter your city" />
+                        <ValidationMessage For="@(() => OrderDetails.City)" />
+                    </div>
+
+                    <div class="checkout-field">
+                        <label>Province</label>
+                        <InputText @bind-Value="OrderDetails.Province"
+                                   placeholder="Enter your province" />
+                        <ValidationMessage For="@(() => OrderDetails.Province)" />
+                    </div>
+
+                    <div class="checkout-field">
+                        <label>Postal Code</label>
+                        <InputText @bind-Value="OrderDetails.PostalCode"
+                                   placeholder="Enter postal code" />
+                    </div>
+
+                    <h2 class="payment-heading">Payment Method</h2>
+
+                    <div class="payment-option">
+                        <InputRadioGroup @bind-Value="OrderDetails.PaymentMethod">
+                            <label>
+                                <InputRadio Value="@("Cash on Delivery")" />
+                                Cash on Delivery
+                            </label>
+                        </InputRadioGroup>
+                    </div>
+
+                    <button type="submit" class="place-order-button" disabled="@IsPlacingOrder">
+                        @(IsPlacingOrder ? "PLACING ORDER..." : "PLACE ORDER")
+                    </button>
+
+                    @if (OrderMessage != "")
+                    {
+                        <p class="checkout-message">@OrderMessage</p>
+                    }
+
+                </EditForm>
+            </div>
+
+            <div class="checkout-summary">
+                <h2>Your Order</h2>
+
+                @foreach (var item in CartServiceInstance.Items)
+                {
+                    <div class="checkout-product">
+                        <img src="@item.Image" alt="@item.Name" />
+
+                        <div>
+                            <h3>@item.Name</h3>
+                            <p>Quantity: @item.Quantity</p>
+                        </div>
+
+                        <strong>
+                            Rs. @((item.Price * item.Quantity).ToString("N0"))
+                        </strong>
+                    </div>
+                }
+
+                <div class="checkout-summary-row">
+                    <span>Total Items</span>
+                    <span>@CartServiceInstance.TotalItems</span>
+                </div>
+
+                <div class="checkout-summary-row">
+                    <span>Subtotal</span>
+                    <span>Rs. @CartServiceInstance.Subtotal.ToString("N0")</span>
+                </div>
+
+                <div class="coupon-entry">
+                    <label for="coupon-code">Promo code</label>
+                    <div><InputText id="coupon-code" @bind-Value="CouponCode" placeholder="Enter promo code" /><button type="button" @onclick="ApplyCoupon">Apply</button></div>
+                    @if (!string.IsNullOrWhiteSpace(CouponMessage)) { <small>@CouponMessage</small> }
+                </div>
+                <div class="checkout-summary-row"><span>Discount</span><span>- Rs. @CouponDiscount.ToString("N0")</span></div>
+                <div class="checkout-summary-row">
+                    <span>Delivery</span>
+                    <span>@(DeliveryCharge == 0m ? "Free" : $"Rs. {DeliveryCharge:N0}")</span>
+                </div>
+
+                <div class="checkout-total">
+                    <strong>Order Total</strong>
+                    <strong>Rs. @FinalTotal.ToString("N0")</strong>
+                </div>
+
+                <p class="checkout-delivery-note">
+                    Free delivery on orders above Rs. 3,000.
+                </p>
+
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private OrderModel OrderDetails = new();
+    private string OrderMessage = "";
+    private string? NotificationMessage;
+    private bool IsPlacingOrder;
+    private string PlacedOrderNumber = "";
+    private decimal DeliveryCharge => CartServiceInstance.Subtotal >= 3000m ? 0m : 300m;
+    private string CouponCode = ""; private string AppliedCoupon = ""; private decimal CouponDiscount; private string CouponMessage = "";
+    private decimal FinalTotal => Math.Max(0m, CartServiceInstance.Subtotal + DeliveryCharge - CouponDiscount);
+    private async Task ApplyCoupon(){try{var result=await Store.ValidateCouponAsync(CouponCode,CartServiceInstance.Subtotal);if(result.Valid){AppliedCoupon=CouponCode.Trim().ToUpperInvariant();CouponDiscount=result.Discount;}else{AppliedCoupon="";CouponDiscount=0;}CouponMessage=result.Message;}catch(Exception ex){AppliedCoupon="";CouponDiscount=0;CouponMessage=ex.Message;}}
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = await UserManager.GetUserAsync(authenticationState.User);
+        if (user != null)
+        {
+            OrderDetails.FullName = user.FullName;
+            OrderDetails.Email = user.Email ?? "";
+            OrderDetails.Phone = user.PhoneNumber ?? "";
+            OrderDetails.Address = user.AddressLine;
+            OrderDetails.City = user.City;
+            OrderDetails.Province = user.Province;
+            OrderDetails.PostalCode = user.PostalCode;
+        }
+    }
+
+    private async Task ValidateOrder()
+    {
+        if (CartServiceInstance.Items.Count == 0)
+        {
+            OrderMessage = "Your cart is empty.";
+            return;
+        }
+
+        IsPlacingOrder = true;
+        OrderMessage = "";
+
+        try
+        {
+            var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var user = await UserManager.GetUserAsync(authenticationState.User);
+            var order = new Order
+            {
+                UserId = user?.Id ?? "",
+                FullName = OrderDetails.FullName.Trim(),
+                Email = OrderDetails.Email.Trim(),
+                PhoneNumber = OrderDetails.Phone.Trim(),
+                DeliveryAddress = OrderDetails.Address.Trim(),
+                City = OrderDetails.City.Trim(),
+                Province = OrderDetails.Province.Trim(),
+                PostalCode = OrderDetails.PostalCode.Trim(),
+                PaymentMethod = OrderDetails.PaymentMethod,
+                TotalAmount = FinalTotal
+            };
+
+            var orderId = await OrderService.CreateOrderAsync(order,CartServiceInstance.Items,AppliedCoupon, DeliveryCharge);
+            PlacedOrderNumber = $"#HER-{orderId.ToString("D6")}";
+            await CartServiceInstance.ClearCart();
+
+            var notificationResult = await OrderNotificationService.SendOrderConfirmationAsync(order, orderId);
+            NotificationMessage = notificationResult.EmailSent && notificationResult.SmsSent
+                ? "Confirmation email and text message sent."
+                : notificationResult.EmailSent
+                    ? "Confirmation email sent. We could not send the text message; please check the phone number and SMS settings."
+                    : notificationResult.SmsSent
+                        ? "Text message sent. We could not send the confirmation email; please check the email settings."
+                        : "Your order is confirmed, but we could not send the email or text message. Please check the notification settings.";
+            OrderMessage = "";
+        }
+        catch (InvalidOperationException exception)
+        {
+            OrderMessage = exception.Message;
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Unable to place the customer order.");
+            OrderMessage = "We could not place your order. Please try again.";
+        }
+        finally
+        {
+            IsPlacingOrder = false;
+        }
+    }
+
+    public class OrderModel
+    {
+        [Required(ErrorMessage = "Please enter your full name.")]
+        [StringLength(100)]
+        public string FullName { get; set; } = "";
+
+        [Required(ErrorMessage = "Please enter your email.")]
+        [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+        [StringLength(256)]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Please enter your phone number.")]
+        [Phone(ErrorMessage = "Please enter a valid phone number.")]
+        [StringLength(30)]
+        public string Phone { get; set; } = "";
+
+        [Required(ErrorMessage = "Please enter your delivery address.")]
+        [StringLength(250)]
+        public string Address { get; set; } = "";
+
+        [Required(ErrorMessage = "Please enter your city.")]
+        [StringLength(100)]
+        public string City { get; set; } = "";
+
+        [Required(ErrorMessage = "Please enter your province.")]
+        [StringLength(100)]
+        public string Province { get; set; } = "";
+
+        [StringLength(20)]
+        public string PostalCode { get; set; } = "";
+
+        [Required]
+        public string PaymentMethod { get; set; } = "Cash on Delivery";
+    }
+}

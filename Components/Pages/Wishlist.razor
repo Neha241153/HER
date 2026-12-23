@@ -1,0 +1,38 @@
+@page "/wishlist"
+@rendermode InteractiveServer
+@implements IDisposable
+@using HER.Models
+@using HER.Services
+@inject WishlistService WishlistServiceInstance
+@inject CartService Cart
+
+<PageTitle>Wishlist | HER.</PageTitle>
+
+<div class="wishlist-page">
+	<div class="wishlist-heading"><p>YOUR SAVED BEAUTY</p><h1>Wishlist</h1></div>
+
+	@if (WishlistServiceInstance.Items.Count == 0)
+	{
+		<div class="wishlist-empty"><div class="wishlist-empty-icon">♡</div><h2>Your wishlist is waiting</h2><p>Save the beauty essentials you love.</p><a href="/shop">Discover Products</a></div>
+	}
+	else
+	{
+		<div class="wishlist-grid">
+			@foreach (var product in WishlistServiceInstance.Items)
+			{
+				<div class="wishlist-card">
+					<a href="/product/@product.Id" class="wishlist-image"><img src="@product.Image" alt="@product.Name" /></a>
+					<button class="wishlist-remove" @onclick="() => WishlistServiceInstance.Remove(product.Id)" aria-label="Remove @product.Name">×</button>
+					<div class="wishlist-info"><span>@product.Category</span><h2><a href="/product/@product.Id">@product.Name</a></h2><p>Rs. @product.Price.ToString("N0")</p><button @onclick="() => AddToCart(product)" disabled="@(product.StockQuantity <= 0)">@(product.StockQuantity > 0 ? "ADD TO BAG" : "OUT OF STOCK")</button></div>
+				</div>
+			}
+		</div>
+	}
+</div>
+
+@code {
+	protected override void OnInitialized() => WishlistServiceInstance.OnWishlistChanged += HandleChanged;
+	private void HandleChanged() => _ = InvokeAsync(StateHasChanged);
+	public void Dispose() => WishlistServiceInstance.OnWishlistChanged -=  HandleChanged;
+	private Task AddToCart(Product product) => Cart.AddToCart(product.Id, product.Name, product.Price, product.Image);
+}

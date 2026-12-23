@@ -1,0 +1,14 @@
+@page "/my-support"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = HER.Data.ApplicationRoles.Customer)]
+@rendermode InteractiveServer
+@using HER.Data
+@using HER.Services
+@using Microsoft.AspNetCore.Identity
+@inject StoreManagementService Store
+@inject UserManager<ApplicationUser> UserManager
+@inject AuthenticationStateProvider AuthenticationStateProvider
+<PageTitle>My Support Queries | HER.</PageTitle>
+<section class="support-page"><p>YOUR CUSTOMER CARE</p><h1>My Support Queries</h1><a href="/contact">Submit another query</a>
+@if(Loading){<p>Loading your queries...</p>}else if(Tickets.Count==0){<p>You have not submitted any support queries.</p>}else{@foreach(var t in Tickets){<article><header><strong>#@t.TicketId · @t.Subject</strong><span>@t.Status</span></header><p>@t.Message</p><small>Submitted @t.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</small>@if(!string.IsNullOrWhiteSpace(t.AdminReply)){<div class="reply"><b>HER. Support replied</b><p>@t.AdminReply</p></div>}else{<p class="pending">Our team has not replied yet.</p>}</article>}}</section>
+<style>.support-page{max-width:1000px;margin:65px auto;padding:0 24px;color:#493a35}.support-page>p:first-child{color:#a77c72;letter-spacing:2px;font-size:11px}.support-page h1{font:40px Georgia}.support-page>a{color:#a77c72}.support-page article{background:white;border:1px solid #eee3de;padding:22px;margin:18px 0}.support-page article header{display:flex;justify-content:space-between;gap:10px}.support-page article header span{color:#8f675e}.support-page small,.pending{color:#8a7972}.reply{background:#fcf7f4;padding:15px;margin-top:15px}</style>
+@code{private List<SupportTicket> Tickets=new();private bool Loading=true;protected override async Task OnInitializedAsync(){var state=await AuthenticationStateProvider.GetAuthenticationStateAsync();var user=await UserManager.GetUserAsync(state.User);if(user!=null)Tickets=await Store.GetCustomerTicketsAsync(user.Id);Loading=false;}}

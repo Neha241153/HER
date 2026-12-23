@@ -1,0 +1,36 @@
+/* CSS for ManageNavMenu component */
+
+.account-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 15px;
+}
+
+.account-menu-link {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 13px 10px;
+    color: #65534d;
+    font-size: 13px;
+    text-decoration: none;
+    transition: 0.2s ease;
+}
+
+    .account-menu-link span {
+        color: #b59a90;
+        font-size: 11px;
+    }
+
+    .account-menu-link:hover {
+        color: #a77c72;
+        background: #fcf4f1;
+    }
+
+    .account-menu-link.active {
+        color: #8f675e;
+        background: #f7eeea;
+        border-left: 3px solid #a77c72;
+        font-weight: 600;
+    }

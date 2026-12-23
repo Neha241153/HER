@@ -1,0 +1,59 @@
+﻿@page "/Account/Manage/PersonalData"
+
+@using Microsoft.AspNetCore.Identity
+@using HER.Data
+
+@inject UserManager<ApplicationUser> UserManager
+@inject IdentityRedirectManager RedirectManager
+
+<PageTitle>Personal Data | HER.</PageTitle>
+
+<StatusMessage />
+<section class="customer-data-page">
+    <div class="customer-data-heading">
+        <span>YOUR ACCOUNT</span>
+        <h2>Personal Data</h2>
+        <p>Review the customer information saved to your HER. account.</p>
+    </div>
+
+    @if (user is not null)
+    {
+        <dl class="customer-data-list">
+            <div><dt>Full name</dt><dd>@DisplayValue(user.FullName)</dd></div>
+            <div><dt>Email address</dt><dd>@DisplayValue(user.Email)</dd></div>
+            <div><dt>Phone number</dt><dd>@DisplayValue(user.PhoneNumber)</dd></div>
+            <div><dt>Street address</dt><dd>@DisplayValue(user.AddressLine)</dd></div>
+            <div><dt>City</dt><dd>@DisplayValue(user.City)</dd></div>
+            <div><dt>Province</dt><dd>@DisplayValue(user.Province)</dd></div>
+            <div><dt>Postal code</dt><dd>@DisplayValue(user.PostalCode)</dd></div>
+        </dl>
+    }
+
+    <div class="customer-data-actions">
+        <p>You can download a copy of your account data or permanently delete your account.</p>
+        <form action="Account/Manage/DownloadPersonalData" method="post">
+            <AntiforgeryToken />
+            <button class="btn btn-primary" type="submit">Download my data</button>
+        </form>
+        <a href="Account/Manage/DeletePersonalData" class="btn btn-outline-danger">Delete account</a>
+    </div>
+</section>
+
+@code {
+    private ApplicationUser? user;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        user = await UserManager.GetUserAsync(HttpContext.User);
+        if (user is null)
+        {
+            RedirectManager.RedirectToInvalidUser(UserManager, HttpContext);
+        }
+    }
+
+    private static string DisplayValue(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? "Not provided" : value;
+}

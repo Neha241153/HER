@@ -1,0 +1,245 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@using HER.Services
+@using HER.Models
+@inject CartService Cart
+@inject ProductService ProductService
+@inject ILogger<Home> Logger
+
+<PageTitle>HER. | Beauty Begins With You</PageTitle>
+
+<div class="home-page">
+
+    <!-- Announcement Bar -->
+    <div class="announcement-bar">
+        FREE DELIVERY ON ORDERS ABOVE RS. 3,000
+    </div>
+
+    <!-- Hero Section -->
+    <section class="hero-section">
+
+        <div class="hero-content">
+            <span class="hero-eyebrow">BEAUTY, YOUR WAY</span>
+
+            <h1>
+                A little more<br />
+                <span>you.</span>
+            </h1>
+
+            <p>
+                Discover beauty that feels like you.
+                Find your favorites, express yourself
+                and make every day beautiful.
+            </p>
+
+            <a href="/shop" class="hero-button">
+                SHOP NOW <span>→</span>
+            </a>
+
+            <div class="hero-caption">
+                YOUR BEAUTY. YOUR RULES.
+            </div>
+        </div>
+
+        
+        <div class="hero-image">
+            <img src="images/hero-model.png" alt="Dewy pink makeup beauty portrait" />
+
+            <div class="image-label">
+                <span>01 / 04</span>
+                THE BEAUTY EDIT
+            </div>
+        </div>
+
+
+    </section>
+
+    <!-- Category Section -->
+
+    <section class="category-section">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">FIND YOUR FAVORITES</p>
+                <h2>Shop by category</h2>
+            </div>
+            <a href="/shop" class="view-all">VIEW ALL →</a>
+        </div>
+
+        <div class="category-grid">
+
+            <a href="/shop?category=lipstick" class="category-card">
+                <img src="images/category-lips.png" alt="Lip gloss and lipstick" />
+                <div class="category-overlay">
+                    <h3>Lips</h3>
+                    <span>EXPLORE →</span>
+                </div>
+            </a>
+
+            <a href="/shop?category=face" class="category-card">
+                <img src="images/category-face.png" alt="Blush and face makeup" />
+                <div class="category-overlay">
+                    <h3>Face</h3>
+                    <span>EXPLORE →</span>
+                </div>
+            </a>
+
+            <a href="/shop?category=eyes" class="category-card">
+                <img src="images/category-eyes.png" alt="Neutral eyeshadow palette" />
+                <div class="category-overlay">
+                    <h3>Eyes</h3>
+                    <span>EXPLORE →</span>
+                </div>
+            </a>
+
+            <a href="/shop?category=tools" class="category-card">
+                <img src="images/category-tools.png" alt="Makeup brushes and beauty sponge" />
+                <div class="category-overlay">
+                    <h3>Beauty Tools</h3>
+                    <span>EXPLORE →</span>
+                </div>
+            </a>
+
+        </div>
+    </section>
+
+    <!-- Best Sellers -->
+    <section class="bestseller-section">
+
+        <div class="section-heading">
+            <div>
+                <span class="section-eyebrow">LOVED BY EVERYONE</span>
+                <h2>The best sellers</h2>
+            </div>
+
+            <a href="/shop" class="text-link">SHOP ALL →</a>
+        </div>
+
+        @if (IsLoadingProducts)
+        {
+            <div class="home-products-message">Curating the latest HER. essentials...</div>
+        }
+        else if (!string.IsNullOrEmpty(ProductLoadError))
+        {
+            <div class="home-products-message">
+                <p>@ProductLoadError</p>
+                <button type="button" @onclick="LoadFeaturedProducts">Try Again</button>
+            </div>
+        }
+        else if (FeaturedProducts.Count == 0)
+        {
+            <div class="home-products-message">
+                <p>Our next beauty edit is on its way.</p>
+                <a href="/shop">Explore the collection</a>
+            </div>
+        }
+        else
+        {
+            <div class="product-grid">
+                @foreach (var product in FeaturedProducts)
+                {
+                    <article class="product-card" @key="product.Id">
+                        <div class="product-image">
+                            @if (!string.IsNullOrWhiteSpace(product.Badge))
+                            {
+                                <span class="product-tag">@product.Badge</span>
+                            }
+                            <a href="/product/@product.Id">
+                                <img src="@product.Image" alt="@product.Name" />
+                            </a>
+                            <button class="quick-add" type="button"
+                                    disabled="@(product.StockQuantity <= 0)"
+                                    @onclick="() => AddProductToCart(product)">
+                                @(product.StockQuantity > 0 ? "+ QUICK ADD" : "OUT OF STOCK")
+                            </button>
+                        </div>
+                        <div class="product-details">
+                            <span class="product-category">@product.Category</span>
+                            <h3><a href="/product/@product.Id">@product.Name</a></h3>
+                            <p>Rs. @product.Price.ToString("N0")</p>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+
+    </section>
+
+    <!-- Promotional Banner -->
+    <section class="promo-section">
+
+        <div class="promo-image">
+            <img src="https://images.pexels.com/photos/5492849/pexels-photo-5492849.jpeg"
+                 alt="HER beauty collection" />
+        </div>
+
+        <div class="promo-content">
+
+            <span class="section-eyebrow">THE HER. EXPERIENCE</span>
+
+            <h2>
+                Your beauty<br />
+                deserves a little<br />
+                <span>extra love.</span>
+            </h2>
+
+            <p>
+                From everyday essentials to special
+                occasion favorites, find everything
+                that makes you feel beautiful.
+            </p>
+
+            <a href="/shop" class="hero-button">
+                EXPLORE THE COLLECTION →
+            </a>
+
+        </div>
+
+    </section>
+
+    <!-- Newsletter -->
+    <HER.Components.Shared.NewsletterSignup />
+
+</div>
+
+@code {
+    private string NewsletterEmail = "";
+    private string NewsletterMessage = "";
+    private List<Product> FeaturedProducts = new();
+    private bool IsLoadingProducts = true;
+    private string ProductLoadError = "";
+
+    protected override Task OnInitializedAsync() => LoadFeaturedProducts();
+
+    private async Task LoadFeaturedProducts()
+    {
+        IsLoadingProducts = true;
+        ProductLoadError = "";
+
+        try
+        {
+            FeaturedProducts = (await ProductService.GetProductsAsync()).Take(4).ToList();
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Unable to load featured products for the home page.");
+            ProductLoadError = "We could not load featured products. Please try again.";
+        }
+        finally
+        {
+            IsLoadingProducts = false;
+        }
+    }
+
+    private void Subscribe()
+    {
+        NewsletterMessage = "Newsletter sign-up is unavailable because no subscription provider is configured.";
+    }
+
+    private Task AddProductToCart(Product product)
+    {
+        if (product.StockQuantity <= 0)
+            return Task.CompletedTask;
+
+        return Cart.AddToCart(product.Id, product.Name, product.Price, product.Image);
+    }
+}

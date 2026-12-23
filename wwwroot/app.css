@@ -1,0 +1,238 @@
+
+/* =========================================
+   HER. — PINK GLOSSY BEAUTY STORE
+   ========================================= */
+
+:root {
+    --pink-light: #fcf9f6;
+    --pink-soft: #f4ebe5;
+    --pink: #a77c72;
+    --pink-dark: #8f675e;
+    --rose: #a77c72;
+    --dark: #493a35;
+    --text: #78665e;
+    --white: #ffffff;
+    --cream: #fcf9f6;
+}
+
+html, body {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    background: var(--cream);
+    color: var(--dark);
+    margin: 0;
+    padding: 0;
+    scroll-behavior: smooth;
+}
+
+/* GENERAL LINKS */
+
+a {
+    color: var(--rose);
+    text-decoration: none;
+    transition: 0.3s ease;
+}
+
+    a:hover {
+        color: var(--pink-dark);
+    }
+
+/* BUTTONS */
+
+.btn-primary {
+    background: #a77c72;
+    color: white;
+    border: 1px solid #a77c72;
+    border-radius: 3px;
+    padding: 12px 28px;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+    .btn-primary:hover {
+        background: #8f675e;
+        border-color: #8f675e;
+        transform: translateY(-1px);
+    }
+
+/* INPUTS */
+
+.form-control {
+    border: 1px solid #e5d9d2;
+    border-radius: 3px;
+    background: #fcf9f6;
+    color: #493a35;
+}
+
+    .form-control:focus,
+    .form-check-input:focus {
+        border-color: var(--pink);
+        box-shadow: 0 0 0 3px rgba(167, 124, 114, 0.15);
+    }
+
+/* HEADINGS */
+
+h1, h2, h3, h4 {
+    color: var(--dark);
+}
+
+/* CONTENT */
+
+.content {
+    padding-top: 0;
+}
+
+/* NAVIGATION */
+
+.navbar {
+    background: rgba(252, 249, 246, 0.96);
+    backdrop-filter: blur(15px);
+    border-bottom: 1px solid #e8ddd6;
+}
+
+/* CARDS */
+
+.card {
+    border: 1px solid #eee5df;
+    border-radius: 4px;
+    background: white;
+    box-shadow: 0 5px 20px rgba(73, 58, 53, 0.06);
+    transition: 0.25s ease;
+}
+
+    .card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 28px rgba(73, 58, 53, 0.1);
+    }
+
+/* PRODUCT IMAGES */
+
+img {
+    max-width: 100%;
+}
+
+.product-card img {
+    transition: transform 0.5s ease;
+}
+
+.product-card:hover img {
+    transform: scale(1.04);
+}
+
+/* BADGES */
+
+.badge {
+    background: var(--pink-soft);
+    color: var(--rose);
+    border-radius: 30px;
+    padding: 7px 13px;
+}
+
+/* FOOTER */
+
+footer {
+    background: #f4ebe5;
+    color: var(--text);
+}
+
+/* SELECTION */
+
+::selection {
+    background: #f3c2d1;
+    color: #492d37;
+}
+
+/* SCROLLBAR */
+
+::-webkit-scrollbar {
+    width: 9px;
+}
+
+::-webkit-scrollbar-track {
+    background: #fff5f7;
+}
+
+::-webkit-scrollbar-thumb {
+    background: linear-gradient(#f1bdcc, #d98da8);
+    border-radius: 10px;
+}
+
+/* FOCUS */
+
+h1:focus {
+    outline: none;
+}
+
+.valid.modified:not([type=checkbox]) {
+    outline: 1px solid #26b050;
+}
+
+.invalid {
+    outline: 1px solid #e50000;
+}
+
+.validation-message {
+    color: #e50000;
+}
+
+/* BLAZOR ERROR */
+
+.blazor-error-boundary {
+    background: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYiIGhlaWdodD0iNDkiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAveGxpbmsiIG92ZXJmbG93PSJoaWRkZW4iPjwv c3ZnPg==) no-repeat 1rem/1.8rem, #b32121;
+    padding: 1rem 1rem 1rem 3.7rem;
+    color: white;
+}
+
+    .blazor-error-boundary::after {
+        content: "An error has occurred.";
+    }
+
+/* CHECKBOX */
+
+.darker-border-checkbox.form-check-input {
+    border-color: #929292;
+}
+
+/* Navigation links */
+.nav-link {
+    position: relative;
+    display: inline-block;
+    color: #493832;
+    text-decoration: none;
+    transition: color 0.3s ease;
+}
+
+    /* Animated underline */
+    .nav-link::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        bottom: -6px;
+        width: 0;
+        height: 1.5px;
+        background-color: #b77b78;
+        transition: width 0.3s ease;
+    }
+
+    /* Hover */
+    .nav-link:hover {
+        color: #b77b78;
+    }
+
+        .nav-link:hover::after {
+            width: 100%;
+        }
+
+    /* Active page */
+    .nav-link.active {
+        color: #b77b78;
+    }
+
+        .nav-link.active::after {
+            width: 100%;
+        }
+.nav-link {
+    transition: color 0.3s ease, transform 0.3s ease;
+}
+
+    .nav-link:hover {
+        transform: translateY(-2px);
+    }

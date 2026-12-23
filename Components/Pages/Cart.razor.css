@@ -1,0 +1,248 @@
+/* CSS for Cart component */
+
+.cart-page {
+    background: #fcf9f6;
+    min-height: 80vh;
+    padding: 55px 5%;
+    color: #493a35;
+}
+
+.cart-heading {
+    text-align: center;
+    margin-bottom: 45px;
+}
+
+.cart-subtitle {
+    color: #a77c72;
+    font-size: 12px;
+    letter-spacing: 3px;
+    margin-bottom: 12px;
+}
+
+.cart-heading h1 {
+    font-family: Georgia, serif;
+    font-size: 42px;
+    font-weight: 400;
+    margin-bottom: 12px;
+}
+
+.cart-heading p:last-child {
+    color: #78665e;
+}
+
+.cart-layout {
+    display: grid;
+    grid-template-columns: 1.8fr 1fr;
+    gap: 40px;
+    max-width: 1200px;
+    margin: auto;
+}
+
+.cart-items {
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+}
+
+.cart-item {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding: 20px 0;
+    border-bottom: 1px solid #eee5df;
+}
+
+.cart-product-image {
+    width: 115px;
+    height: 125px;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+.cart-product-details {
+    flex: 1;
+}
+
+    .cart-product-details h3 {
+        font-family: Georgia, serif;
+        font-size: 20px;
+        font-weight: 400;
+        margin-bottom: 8px;
+    }
+
+    .cart-product-details p {
+        color: #8f756c;
+    }
+
+.quantity-controls {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-top: 15px;
+}
+
+    .quantity-controls button {
+        width: 30px;
+        height: 30px;
+        border: 1px solid #dfcec5;
+        background: #fcf9f6;
+        cursor: pointer;
+        font-size: 18px;
+    }
+
+    .quantity-controls span {
+        min-width: 15px;
+        text-align: center;
+    }
+
+.cart-item-right {
+    text-align: right;
+}
+
+    .cart-item-right strong {
+        display: block;
+        white-space: nowrap;
+    }
+
+.remove-button {
+    border: none;
+    background: none;
+    color: #a77c72;
+    text-decoration: underline;
+    cursor: pointer;
+    margin-top: 18px;
+}
+
+.order-summary {
+    background: white;
+    padding: 30px;
+    border-radius: 12px;
+    height: fit-content;
+}
+
+    .order-summary h2 {
+        font-family: Georgia, serif;
+        font-weight: 400;
+        font-size: 25px;
+        margin-bottom: 25px;
+    }
+
+.summary-row {
+    display: flex;
+    justify-content: space-between;
+    margin: 18px 0;
+    color: #78665e;
+}
+
+.summary-divider {
+    border-top: 1px solid #eee5df;
+    margin: 22px 0;
+}
+
+.total-row {
+    color: #493a35;
+    font-size: 18px;
+}
+
+.delivery-note {
+    font-size: 13px;
+    color: #a77c72;
+    margin: 22px 0;
+}
+
+.checkout-button {
+    width: 100%;
+    padding: 15px;
+    border: none;
+    background: #a77c72;
+    color: white;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background .2s ease;
+}
+
+.checkout-button:hover {
+    background: #8f675e;
+    color: white;
+}
+
+.checkout-note {
+    text-align: center;
+    font-size: 12px;
+    color: #8f756c;
+    margin-top: 12px;
+}
+
+.back-to-shop {
+    display: inline-block;
+    margin-top: 25px;
+    color: #a77c72;
+    text-decoration: none;
+}
+
+.empty-cart {
+    background: white;
+    max-width: 650px;
+    margin: auto;
+    padding: 65px 20px;
+    text-align: center;
+    border-radius: 12px;
+}
+
+    .empty-cart h2 {
+        font-family: Georgia, serif;
+        font-weight: 400;
+        font-size: 28px;
+    }
+
+    .empty-cart p {
+        color: #78665e;
+        margin: 15px 0 25px;
+    }
+
+.continue-shopping {
+    display: inline-block;
+    background: #a77c72;
+    color: white;
+    padding: 13px 25px;
+    text-decoration: none;
+}
+
+@media (max-width: 800px) {
+    .cart-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .cart-item {
+        gap: 12px;
+    }
+
+    .cart-product-image {
+        width: 85px;
+        height: 100px;
+    }
+
+    .cart-product-details h3 {
+        font-size: 16px;
+    }
+
+    .cart-item-right {
+        font-size: 13px;
+    }
+}
+.checkout-button {
+    display: block;
+    width: 100%;
+    padding: 15px;
+    border: none;
+    background: #a77c72;
+    color: white;
+    text-align: center;
+    text-decoration: none;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+    .checkout-button:hover {
+        background: #8f675e;
+    }

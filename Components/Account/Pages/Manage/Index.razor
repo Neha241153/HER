@@ -1,0 +1,204 @@
+﻿@page "/Account/Manage"
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@using HER.Data
+
+@inject UserManager<ApplicationUser> UserManager
+@inject SignInManager<ApplicationUser> SignInManager
+@inject IdentityRedirectManager RedirectManager
+
+<PageTitle>My Account | HER.</PageTitle>
+
+<div class="profile-dashboard">
+
+    <div class="profile-heading">
+        <div>
+            <span class="profile-eyebrow">ACCOUNT OVERVIEW</span>
+            <h2>Personal Information</h2>
+            <p>Keep your details updated for a smooth checkout experience.</p>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="profile-success">@successMessage</div>
+    }
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="profile-error">@errorMessage</div>
+    }
+
+    @if (user != null)
+    {
+        <div class="profile-status-card">
+            <div>
+                <span class="profile-label">REGISTERED EMAIL</span>
+                <p>@user.Email</p>
+            </div>
+
+            <span class="verification-status @(user.EmailConfirmed ? "verified" : "unverified")">
+                @(user.EmailConfirmed ? "Verified" : "Not verified")
+            </span>
+        </div>
+
+        <EditForm Model="Input"
+                  OnValidSubmit="SaveProfile"
+                  FormName="profile">
+
+            <DataAnnotationsValidator />
+
+            <div class="profile-section">
+                <h3>Personal Details</h3>
+                <p>Your basic contact information.</p>
+
+                <div class="profile-fields">
+
+                    <div class="profile-field">
+                        <label>Full Name</label>
+                        <InputText @bind-Value="Input.FullName"
+                                   placeholder="Enter your full name" />
+                        <ValidationMessage For="@(() => Input.FullName)" />
+                    </div>
+
+                    <div class="profile-field">
+                        <label>Phone Number</label>
+                        <InputText @bind-Value="Input.PhoneNumber"
+                                   placeholder="+92 3XX XXXXXXX" />
+                        <ValidationMessage For="@(() => Input.PhoneNumber)" />
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="profile-section">
+                <h3>Delivery Address</h3>
+                <p>Where should we deliver your beauty essentials?</p>
+
+                <div class="profile-fields">
+
+                    <div class="profile-field full-width">
+                        <label>Street Address</label>
+                        <InputTextArea @bind-Value="Input.AddressLine"
+                                       placeholder="House number, street, sector and area" />
+                        <ValidationMessage For="@(() => Input.AddressLine)" />
+                    </div>
+
+                    <div class="profile-field">
+                        <label>City</label>
+                        <InputText @bind-Value="Input.City"
+                                   placeholder="Enter city" />
+                        <ValidationMessage For="@(() => Input.City)" />
+                    </div>
+
+                    <div class="profile-field">
+                        <label>Province</label>
+                        <InputText @bind-Value="Input.Province"
+                                   placeholder="Enter province" />
+                        <ValidationMessage For="@(() => Input.Province)" />
+                    </div>
+
+                    <div class="profile-field">
+                        <label>Postal Code</label>
+                        <InputText @bind-Value="Input.PostalCode"
+                                   placeholder="Enter postal code" />
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="profile-actions">
+                <button type="submit" class="save-profile-button">
+                    Save Changes
+                </button>
+            </div>
+
+        </EditForm>
+    }
+</div>
+
+@code {
+    private ApplicationUser? user;
+
+    private string? successMessage;
+    private string? errorMessage;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private ProfileInput Input { get; set; } = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        user = await UserManager.GetUserAsync(HttpContext.User);
+
+        if (user == null)
+        {
+            RedirectManager.RedirectToInvalidUser(UserManager, HttpContext);
+            return;
+        }
+
+        Input.FullName = user.FullName;
+        Input.PhoneNumber = user.PhoneNumber;
+        Input.AddressLine = user.AddressLine;
+        Input.City = user.City;
+        Input.Province = user.Province;
+        Input.PostalCode = user.PostalCode;
+    }
+
+    private async Task SaveProfile()
+    {
+        if (user == null)
+            return;
+
+        user.FullName = Input.FullName;
+        user.PhoneNumber = Input.PhoneNumber;
+        user.AddressLine = Input.AddressLine;
+        user.City = Input.City;
+        user.Province = Input.Province;
+        user.PostalCode = Input.PostalCode;
+
+        var result = await UserManager.UpdateAsync(user);
+
+        if (result.Succeeded)
+        {
+            await SignInManager.RefreshSignInAsync(user);
+            successMessage = "Your profile has been updated successfully.";
+            errorMessage = null;
+        }
+        else
+        {
+            errorMessage = string.Join(
+                ", ",
+                result.Errors.Select(e => e.Description)
+            );
+
+            successMessage = null;
+        }
+    }
+
+    private sealed class ProfileInput
+    {
+        [Required(ErrorMessage = "Full name is required.")]
+        [StringLength(100)]
+        public string FullName { get; set; } = "";
+
+        [Required(ErrorMessage = "Phone number is required.")]
+        [Phone(ErrorMessage = "Enter a valid phone number.")]
+        public string PhoneNumber { get; set; } = "";
+
+        [Required(ErrorMessage = "Delivery address is required.")]
+        [StringLength(250)]
+        public string AddressLine { get; set; } = "";
+
+        [Required(ErrorMessage = "City is required.")]
+        public string City { get; set; } = "";
+
+        [Required(ErrorMessage = "Province is required.")]
+        public string Province { get; set; } = "";
+
+        public string PostalCode { get; set; } = "";
+    }
+}

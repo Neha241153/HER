@@ -1,0 +1,90 @@
+/* CSS for ManageLayout component */
+
+.her-account-page {
+    background: #fcf9f6;
+    min-height: 650px;
+    padding-bottom: 65px;
+    color: #493a35;
+}
+
+.account-banner {
+    background: #f5eae6;
+    padding: 55px 8%;
+    border-bottom: 1px solid #eadbd5;
+}
+
+    .account-banner span {
+        color: #a77c72;
+        font-size: 11px;
+        letter-spacing: 2px;
+    }
+
+    .account-banner h1 {
+        font-family: Georgia, serif;
+        font-size: 38px;
+        margin: 12px 0;
+    }
+
+    .account-banner p {
+        color: #887771;
+        font-size: 14px;
+    }
+
+.account-layout {
+    max-width: 1350px;
+    margin: 40px auto;
+    padding: 0 6%;
+    display: grid;
+    grid-template-columns: 245px minmax(0, 1fr);
+    gap: 35px;
+    align-items: start;
+}
+
+.account-sidebar {
+    background: #fff;
+    border: 1px solid #eee3de;
+    padding: 25px 20px;
+}
+
+.sidebar-heading {
+    color: #a77c72;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    font-weight: 600;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #eee3de;
+}
+
+.sidebar-bottom {
+    border-top: 1px solid #eee3de;
+    margin-top: 25px;
+    padding-top: 20px;
+}
+
+    .sidebar-bottom a {
+        color: #8f675e;
+        font-size: 13px;
+        text-decoration: none;
+    }
+
+.account-main-content {
+    min-width: 0;
+    background: #fff;
+    border: 1px solid #eee3de;
+    padding: 30px;
+}
+
+@media (max-width: 800px) {
+    .account-layout {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+
+    .account-banner {
+        padding: 40px 6%;
+    }
+
+    .account-main-content {
+        padding: 20px;
+    }
+}

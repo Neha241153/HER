@@ -1,0 +1,197 @@
+
+.her-site {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: #fcf9f6;
+    color: #493a35;
+    font-family: Arial, sans-serif;
+}
+
+.her-header {
+    min-height: 85px;
+    padding: 0 7%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 25px;
+    background: #fcf9f6;
+    border-bottom: 1px solid #e8ddd6;
+    position: relative;
+    z-index: 10;
+}
+
+.her-logo {
+    text-decoration: none;
+    color: #493a35;
+    font-family: Georgia, serif;
+    font-size: 36px;
+    font-weight: bold;
+    letter-spacing: -2px;
+    flex-shrink: 0;
+}
+
+    .her-logo span,
+    .footer-brand span {
+        color: #a77c72;
+    }
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    flex-shrink: 0;
+}
+
+    .header-actions a {
+        text-decoration: none;
+        color: #352b2b;
+    }
+
+        .header-actions a:hover {
+            color: #8f675e;
+        }
+
+.account-link {
+    padding: 10px 18px;
+    border: 1px solid #d8c2b9;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.header-actions .account-link:hover {
+    border-color: #8f675e;
+    background: #8f675e;
+    color: #fff;
+}
+
+.header-icon {
+    font-size: 27px;
+}
+
+.header-icon svg {
+    width: 23px;
+    height: 23px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.her-main {
+    flex: 1;
+    width: 100%;
+}
+
+.her-footer {
+    background: #f4ebe5;
+    padding: 45px 7%;
+    text-align: center;
+    margin-top: 50px;
+}
+
+.footer-brand {
+    font-family: Georgia, serif;
+    font-size: 30px;
+    font-weight: bold;
+}
+
+    .footer-brand p {
+        font-family: Arial, sans-serif;
+        font-size: 13px;
+        font-weight: normal;
+        color: #887777;
+    }
+
+.footer-links {
+    display: flex;
+    justify-content: center;
+    gap: 28px;
+    margin: 25px 0;
+}
+
+    .footer-links a {
+        color: #574747;
+        text-decoration: none;
+        font-size: 13px;
+    }
+
+        .footer-links a:hover {
+            color: #8f675e;
+        }
+
+.copyright {
+    color: #968585;
+    font-size: 12px;
+    margin-top: 25px;
+}
+
+.footer-social {
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    margin-top: 18px;
+}
+
+.footer-social a {
+    color: #887777;
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+#blazor-error-ui {
+    display: none;
+}
+
+.cart-icon {
+    position: relative;
+}
+
+.cart-count {
+    position: absolute;
+    top: -8px;
+    right: -10px;
+    min-width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: #a77c72;
+    color: white;
+    font-size: 10px;
+    line-height: 1;
+}
+
+.newsletter-message {
+    margin-top: 18px;
+    color: #8f675e;
+}
+
+@media (max-width: 768px) {
+    .her-header {
+        padding: 15px 5%;
+        flex-wrap: wrap;
+        gap: 15px;
+    }
+
+    .her-logo {
+        font-size: 30px;
+    }
+
+    .header-actions {
+        gap: 12px;
+    }
+
+    .her-footer {
+        padding: 35px 5%;
+    }
+
+    .footer-links {
+        flex-wrap: wrap;
+        gap: 18px;
+    }
+}

@@ -1,0 +1,41 @@
+﻿
+# Build output
+bin/
+obj/
+[Bb]uild/
+[Dd]ebug/
+[Rr]elease/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Temporary files
+*.tmp
+*.log
+*.bak
+*.old
+
+# Test output
+TestResults/
+coverage/
+
+# Local secrets and environment files
+.env
+.env.*
+!.env.example
+secrets.json
+appsettings.Local.json
+
+# Certificates
+*.pfx
+*.p12
+*.key
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

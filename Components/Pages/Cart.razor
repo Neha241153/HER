@@ -1,0 +1,126 @@
+﻿@page "/cart"
+@rendermode InteractiveServer
+@using HER.Services
+@inject CartService CartServiceInstance
+@implements IDisposable
+
+<PageTitle>Shopping Cart | HER.</PageTitle>
+
+<div class="cart-page">
+    <div class="cart-heading">
+        <p class="cart-subtitle">YOUR SELECTION</p>
+        <h1>Shopping Cart</h1>
+        <p>Review your beauty essentials before checkout.</p>
+    </div>
+
+    @if (CartServiceInstance.Items.Count == 0)
+    {
+        <div class="empty-cart">
+            <h2>Your cart is empty</h2>
+            <p>Looks like you haven't added anything yet.</p>
+            <a href="/shop" class="continue-shopping">
+                Explore Products
+            </a>
+        </div>
+    }
+    else
+    {
+        var deliveryCharge = CartServiceInstance.Subtotal >= 3000m ? 0m : 300m;
+
+        <div class="cart-layout">
+            <div class="cart-items">
+
+                @foreach (var item in CartServiceInstance.Items)
+                {
+                    <div class="cart-item" @key="item.ProductId">
+
+                        <img src="@item.Image"
+                             alt="@item.Name"
+                             class="cart-product-image" />
+
+                        <div class="cart-product-details">
+                            <h3>@item.Name</h3>
+                            <p>Rs. @item.Price.ToString("N0")</p>
+
+                            <div class="quantity-controls">
+                                <button @onclick="() => CartServiceInstance.DecreaseQuantity(item.ProductId)">−</button>
+
+                                <span>@item.Quantity</span>
+
+                                <button @onclick="() => CartServiceInstance.IncreaseQuantity(item.ProductId)">+</button>
+                            </div>
+                        </div>
+
+                        <div class="cart-item-right">
+                            <strong>
+                                Rs. @((item.Price * item.Quantity).ToString("N0"))
+                            </strong>
+
+                            <button class="remove-button"
+                                    @onclick="() => CartServiceInstance.RemoveItem(item.ProductId)">
+                                Remove
+                            </button>
+                        </div>
+
+                    </div>
+                }
+
+                <a href="/shop" class="back-to-shop">
+                    ← Continue Shopping
+                </a>
+            </div>
+
+            <div class="order-summary">
+                <h2>Order Summary</h2>
+
+                <div class="summary-row">
+                    <span>Total Items</span>
+                    <span>@CartServiceInstance.TotalItems</span>
+                </div>
+
+                <div class="summary-row">
+                    <span>Subtotal</span>
+                    <span>Rs. @CartServiceInstance.Subtotal.ToString("N0")</span>
+                </div>
+
+                <div class="summary-row">
+                    <span>Delivery</span>
+                    <span>@(deliveryCharge == 0m ? "Free" : $"Rs. {deliveryCharge:N0}")</span>
+                </div>
+
+                <div class="summary-divider"></div>
+
+                <div class="summary-row total-row">
+                    <strong>Total</strong>
+                    <strong>Rs. @((CartServiceInstance.Subtotal + deliveryCharge).ToString("N0"))</strong>
+                </div>
+
+                <p class="delivery-note">
+                    Free delivery on orders above Rs. 3,000.
+                </p>
+
+                <a href="/checkout" class="checkout-button">
+                    Proceed to Checkout
+                </a>
+
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        CartServiceInstance.OnCartChanged += HandleCartChanged;
+    }
+
+    private void HandleCartChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        CartServiceInstance.OnCartChanged -= HandleCartChanged;
+    }
+}

@@ -1,0 +1,587 @@
+@page "/Account/Orders"
+
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = HER.Data.ApplicationRoles.Customer)]
+
+@rendermode InteractiveServer
+
+@using HER.Models
+@using HER.Services
+@using HER.Data
+@using Microsoft.AspNetCore.Identity
+
+@inject OrderService OrderService
+@inject StoreManagementService Store
+@inject UserManager<ApplicationUser> UserManager
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject ILogger<MyOrders> Logger
+
+<PageTitle>My Orders | HER.</PageTitle>
+
+<div class="orders-page">
+
+    @if (IsLoading)
+    {
+        <div class="orders-loading">Loading your orders...</div>
+    }
+    else if (!string.IsNullOrEmpty(ErrorMessage))
+    {
+        <div class="orders-error">@ErrorMessage</div>
+    }
+    else if (Orders.Count == 0)
+    {
+        <div class="orders-empty">
+            <span>YOUR ORDER JOURNEY</span>
+            <h1>No orders yet</h1>
+            <p>Your first HER. beauty order will appear here.</p>
+            <a href="/shop">Start Shopping</a>
+        </div>
+    }
+    else
+    {
+        <div class="orders-heading">
+            <span>YOUR ORDER JOURNEY</span>
+            <h1>My Orders</h1>
+        </div>
+
+        <div class="orders-list">
+
+            @foreach (var order in Orders)
+            {
+                <article class="order-card" @key="order.OrderId">
+
+                    <div class="order-card-head">
+                        <div>
+                            <span>ORDER</span>
+                            <strong>#HER-@order.OrderId.ToString("D6")</strong>
+                        </div>
+
+                        <div>
+                            <span>PLACED</span>
+                            <strong>@order.OrderDate.ToString("dd MMM yyyy")</strong>
+                        </div>
+
+                        <div>
+                            <span>STATUS</span>
+                            <strong class="status">@order.OrderStatus</strong>
+                        </div>
+                    </div>
+
+                    @if (order.OrderStatus.Equals(
+                        "Cancelled",
+                        StringComparison.OrdinalIgnoreCase))
+                    {
+                        <p class="cancelled-note">
+                            This order has been cancelled.
+                        </p>
+                    }
+                    else
+                    {
+                        <div class="order-tracking">
+                            @foreach (var stage in TrackingStages)
+                            {
+                                <div class="tracking-stage @(StageReached(order.OrderStatus, stage) ? "reached" : "")">
+                                    <span></span>
+                                    <small>@stage</small>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <div class="order-card-body">
+
+                        <div class="order-products">
+                            @foreach (var item in order.Items)
+                            {
+                                <div class="order-product" @key="item.OrderItemId">
+
+                                    @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+                                    {
+                                        <img src="@item.ImageUrl" alt="@item.ProductName" />
+                                    }
+
+                                    <div>
+                                        <h3>@item.ProductName</h3>
+                                        <p>Quantity: @item.Quantity</p>
+
+                                        @if (!string.IsNullOrWhiteSpace(item.ShadeName))
+                                        {
+                                            <p>Shade: @item.ShadeName</p>
+                                        }
+
+                                        @if (IsDelivered(order))
+                                        {
+                                            @if (CanReviewProduct(item.ProductId))
+                                            {
+                                                <a class="rate-review-link"
+                                                   href="/product/@item.ProductId#reviews">
+                                                    RATE & REVIEW
+                                                </a>
+                                            }
+                                            else
+                                            {
+                                                <span class="review-submitted">
+                                                    REVIEW SUBMITTED
+                                                </span>
+                                            }
+                                        }
+                                    </div>
+
+                                    <strong>
+                                        Rs. @((item.UnitPrice * item.Quantity).ToString("N0"))
+                                    </strong>
+                                </div>
+                            }
+                        </div>
+
+                        <aside>
+                            <span>PAYMENT</span>
+                            <p>@order.PaymentMethod</p>
+
+                            <span>TOTAL</span>
+                            <strong>Rs. @order.TotalAmount.ToString("N0")</strong>
+
+                            <a href="/Account/Orders/@order.OrderId">
+                                View Details
+                            </a>
+
+                            @if (IsDelivered(order))
+                            {
+                                <div class="received-section">
+
+                                    @if (order.CustomerReceived)
+                                    {
+                                        <p class="received-message">
+                                            Receipt confirmed
+                                        </p>
+
+                                        @if (order.CustomerReceivedAt.HasValue)
+                                        {
+                                            <small>
+                                                Confirmed on
+                                                @order.CustomerReceivedAt.Value.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")
+                                            </small>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <p class="received-help">
+                                            Have you received your order?
+                                        </p>
+
+                                        <button class="received-button"
+                                                disabled="@IsConfirming(order.OrderId)"
+                                                @onclick="() => ConfirmReceivedAsync(order)">
+
+                                            @(IsConfirming(order.OrderId)
+                                                ? "Confirming..."
+                                                : "CONFIRM RECEIVED")
+                                        </button>
+                                    }
+
+                                </div>
+                            }
+                        </aside>
+
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</div>
+
+<style>
+    .orders-page {
+        max-width: 1100px;
+        margin: 55px auto;
+        padding: 0 5%;
+        color: #493a35;
+        min-height: 350px;
+    }
+
+    .orders-heading span,
+    .orders-empty span {
+        color: #a77c72;
+        font-size: 11px;
+        letter-spacing: 2px;
+    }
+
+    .orders-heading h1,
+    .orders-empty h1 {
+        font: 38px Georgia, serif;
+        margin: 12px 0;
+    }
+
+    .orders-loading,
+    .orders-error,
+    .orders-empty {
+        background: white;
+        padding: 55px 25px;
+        text-align: center;
+    }
+
+    .orders-error {
+        color: #a33e3e;
+    }
+
+    .orders-empty p {
+        color: #88766e;
+    }
+
+    .orders-empty a,
+    .order-card-body aside a {
+        display: inline-block;
+        margin-top: 15px;
+        padding: 12px 20px;
+        background: #a77c72;
+        color: white;
+        text-decoration: none;
+    }
+
+    .order-card {
+        background: white;
+        border: 1px solid #eadfd9;
+        margin: 25px 0;
+    }
+
+    .order-card-head {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 15px;
+        padding: 22px;
+        border-bottom: 1px solid #eee3de;
+    }
+
+    .order-card-head span,
+    .order-card-body aside span {
+        display: block;
+        color: #a77c72;
+        font-size: 10px;
+        letter-spacing: 1px;
+        margin-bottom: 8px;
+    }
+
+    .order-card-head strong {
+        font-size: 13px;
+    }
+
+    .order-tracking {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 22px;
+        border-bottom: 1px solid #eee3de;
+    }
+
+    .tracking-stage {
+        flex: 1;
+        text-align: center;
+        color: #a99a93;
+        font-size: 10px;
+    }
+
+    .tracking-stage span {
+        display: block;
+        width: 13px;
+        height: 13px;
+        border: 1px solid #cbbab1;
+        border-radius: 50%;
+        margin: 0 auto 8px;
+        background: white;
+    }
+
+    .tracking-stage.reached {
+        color: #8f675e;
+        font-weight: 600;
+    }
+
+    .tracking-stage.reached span {
+        background: #a77c72;
+        border-color: #a77c72;
+    }
+
+    .cancelled-note {
+        padding: 15px 22px;
+        color: #a33e3e;
+    }
+
+    .order-card-body {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 25px;
+        padding: 22px;
+    }
+
+    .order-product {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        padding: 12px 0;
+        border-bottom: 1px solid #eee3de;
+    }
+
+    .order-product img {
+        width: 65px;
+        height: 75px;
+        object-fit: cover;
+        background: #fcf7f4;
+    }
+
+    .order-product div {
+        flex: 1;
+    }
+
+    .order-product h3 {
+        font-size: 14px;
+        margin: 0 0 6px;
+    }
+
+    .order-product p,
+    .order-card-body aside p {
+        font-size: 12px;
+        color: #88766e;
+    }
+
+    .order-product strong {
+        font-size: 13px;
+    }
+
+    .order-card-body aside {
+        padding: 15px;
+        background: #fcf7f4;
+        align-self: start;
+    }
+
+    .order-card-body aside > strong {
+        font-size: 20px;
+    }
+
+    .received-section {
+        margin-top: 22px;
+        padding-top: 15px;
+        border-top: 1px solid #eadfd9;
+    }
+
+    .received-help {
+        margin-bottom: 10px;
+    }
+
+    .received-button {
+        width: 100%;
+        padding: 13px 12px;
+        border: none;
+        background: #a77c72;
+        color: white;
+        font-size: 11px;
+        letter-spacing: 1px;
+        cursor: pointer;
+    }
+
+    .received-button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .received-message {
+        color: #557b5c !important;
+        font-weight: 600;
+        margin-bottom: 5px;
+    }
+
+    .received-section small {
+        color: #88766e;
+        font-size: 11px;
+    }
+
+    .rate-review-link {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 8px 12px;
+        background: #a77c72;
+        color: white;
+        text-decoration: none;
+        font-size: 10px;
+        letter-spacing: 1px;
+    }
+
+    .rate-review-link:hover {
+        background: #8f675e;
+    }
+
+    .review-submitted {
+        display: inline-block;
+        margin-top: 8px;
+        color: #557b5c;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .8px;
+    }
+
+    @@media(max-width: 650px)
+
+    {
+        .order-card-head {
+            grid-template-columns: 1fr;
+        }
+
+        .order-card-body {
+            grid-template-columns: 1fr;
+        }
+
+        .order-tracking {
+            overflow-x: auto;
+        }
+
+        .tracking-stage {
+            min-width: 75px;
+        }
+
+        .order-product {
+            flex-wrap: wrap;
+        }
+    }
+</style>
+
+@code {
+    private List<Order> Orders = new();
+
+    private bool IsLoading = true;
+    private string ErrorMessage = "";
+    private string CurrentUserId = "";
+
+    private int? ConfirmingOrderId;
+
+    private readonly Dictionary<int, bool> ReviewEligibility = new();
+
+    private readonly string[] TrackingStages =
+    {
+        "Placed",
+        "Confirmed",
+        "Processing",
+        "Dispatched",
+        "Out for Delivery",
+        "Delivered"
+    };
+
+    private bool StageReached(string current, string stage)
+    {
+        int currentIndex = Array.FindIndex(
+            TrackingStages,
+            x => x.Equals(current, StringComparison.OrdinalIgnoreCase));
+
+        int stageIndex = Array.FindIndex(
+            TrackingStages,
+            x => x.Equals(stage, StringComparison.OrdinalIgnoreCase));
+
+        return currentIndex >= 0 && stageIndex <= currentIndex;
+    }
+
+    private static bool IsDelivered(Order order)
+    {
+        return string.Equals(
+            order.OrderStatus,
+            "Delivered",
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool CanReviewProduct(int productId)
+    {
+        return ReviewEligibility.TryGetValue(productId, out var canReview)
+            && canReview;
+    }
+
+    private bool IsConfirming(int orderId)
+    {
+        return ConfirmingOrderId == orderId;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var authenticationState =
+                await AuthenticationStateProvider.GetAuthenticationStateAsync();
+
+            var user = await UserManager.GetUserAsync(authenticationState.User);
+
+            if (user == null)
+            {
+                ErrorMessage = "Please sign in to view your orders.";
+                return;
+            }
+
+            CurrentUserId = user.Id;
+
+            Orders = await OrderService.GetOrdersAsync(user.Id);
+
+            var deliveredProductIds = Orders
+                .Where(IsDelivered)
+                .SelectMany(order => order.Items)
+                .Select(item => item.ProductId)
+                .Distinct()
+                .ToList();
+
+            foreach (var productId in deliveredProductIds)
+            {
+                ReviewEligibility[productId] =
+                    await Store.CanReviewAsync(productId, CurrentUserId);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Unable to load customer orders.");
+
+            ErrorMessage =
+                "Unable to load orders. Check the application log for the database error.";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task ConfirmReceivedAsync(Order order)
+    {
+        if (string.IsNullOrWhiteSpace(CurrentUserId))
+            return;
+
+        if (!IsDelivered(order) || order.CustomerReceived)
+            return;
+
+        if (ConfirmingOrderId.HasValue)
+            return;
+
+        try
+        {
+            ConfirmingOrderId = order.OrderId;
+
+            bool confirmed =
+                await OrderService.ConfirmOrderReceivedAsync(
+                    CurrentUserId,
+                    order.OrderId);
+
+            if (confirmed)
+            {
+                order.CustomerReceived = true;
+                order.CustomerReceivedAt = DateTime.UtcNow;
+            }
+            else
+            {
+                ErrorMessage =
+                    "We could not confirm receipt. Please refresh your orders and try again.";
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Unable to confirm receipt for order {OrderId}.",
+                order.OrderId);
+
+            ErrorMessage = "Unable to confirm receipt. Please try again.";
+        }
+        finally
+        {
+            ConfirmingOrderId = null;
+        }
+    }
+}

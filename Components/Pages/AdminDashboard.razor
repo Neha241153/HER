@@ -1,0 +1,737 @@
+@page "/admin"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = HER.Data.ApplicationRoles.Admin)]
+@rendermode InteractiveServer
+@using HER.Models
+@using HER.Services
+@inject ProductService ProductsService
+@inject StoreManagementService Store
+@inject ILogger<AdminDashboard> Logger
+@inject GmailEmailSender EmailSender
+@inject IConfiguration Configuration
+
+<PageTitle>Admin Dashboard | HER.</PageTitle>
+
+<section class="admin-page">
+    <header class="admin-heading">
+        <span>HER. ADMINISTRATION</span>
+        <h1>Admin Dashboard</h1>
+        <p>Manage products, orders, promotions and customer care.</p>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(Notice))
+    {
+        <p class="admin-notice">@Notice</p>
+    }
+
+    <div class="admin-stats">
+        <article><span>PRODUCTS</span><strong>@Stats.Products</strong></article>
+        <article><span>ORDERS</span><strong>@Stats.Orders</strong></article>
+        <article><span>CUSTOMERS</span><strong>@Stats.Customers</strong></article>
+        <article><span>REVENUE</span><strong>Rs. @Stats.Revenue.ToString("N0")</strong></article>
+    </div>
+
+    <nav class="admin-tabs">
+        <a href="#products">Products</a>
+        <a href="#orders">Orders</a>
+        <a href="#coupons">Coupons</a>
+        <a href="#support">Customer Support</a>
+    </nav>
+
+    <section id="products" class="admin-panel">
+        <h2>Product Management</h2>
+
+        <EditForm Model="ProductInput" OnValidSubmit="SaveProduct">
+            <div class="admin-form-grid">
+                <label>
+                    Product name
+                    <InputText @bind-Value="ProductInput.Name" />
+                </label>
+
+                <label>
+                    Category
+                    <InputText @bind-Value="ProductInput.Category" />
+                </label>
+
+                <label>
+                    Price (Rs.)
+                    <InputNumber @bind-Value="ProductInput.Price" />
+                </label>
+
+                <label>
+                    Stock quantity
+                    <InputNumber @bind-Value="ProductInput.StockQuantity" />
+                </label>
+
+                <label class="wide">
+                    Image path / URL
+                    <InputText @bind-Value="ProductInput.Image" />
+                </label>
+
+                <label class="wide">
+                    Description
+                    <InputTextArea @bind-Value="ProductInput.Description" />
+                </label>
+            </div>
+
+            <button type="submit">
+                @(ProductInput.Id == 0 ? "Add Product" : "Save Product Changes")
+            </button>
+
+            @if (ProductInput.Id != 0)
+            {
+                <button type="button" class="secondary" @onclick="ResetProduct">
+                    Cancel Edit
+                </button>
+            }
+        </EditForm>
+
+        <div class="admin-table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Category</th>
+                        <th>Price</th>
+                        <th>Stock</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @foreach (var p in Products)
+                    {
+                        <tr>
+                            <td>@p.Name</td>
+                            <td>@p.Category</td>
+                            <td>Rs. @p.Price.ToString("N0")</td>
+                            <td>@p.StockQuantity</td>
+                            <td>
+                                <button @onclick="() => EditProduct(p)">Edit</button>
+                                <button class="danger" @onclick="() => DeleteProduct(p.Id)">Delete</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section id="orders" class="admin-panel">
+        <h2>Customer Orders</h2>
+
+        <div class="admin-table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Order</th>
+                        <th>Customer</th>
+                        <th>Date</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th>Update</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @foreach (var o in Orders)
+                    {
+                        <tr>
+                            <td>#HER-@o.OrderId.ToString("D6")</td>
+                            <td>
+                                @o.FullName<br />
+                                <small>@o.Email</small>
+                            </td>
+                            <td>@o.OrderDate.ToString("dd MMM yyyy")</td>
+                            <td>Rs. @o.TotalAmount.ToString("N0")</td>
+                            <td>@o.OrderStatus</td>
+                            <td>
+                                <select @bind="StatusChanges[o.OrderId]">
+                                    <option>Placed</option>
+                                    <option>Confirmed</option>
+                                    <option>Processing</option>
+                                    <option>Dispatched</option>
+                                    <option>Out for Delivery</option>
+                                    <option>Delivered</option>
+                                    <option>Cancelled</option>
+                                </select>
+
+                                <button @onclick="() => UpdateStatus(o.OrderId)">
+                                    Save
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section id="coupons" class="admin-panel">
+        <h2>Create / Update Coupon</h2>
+
+        <EditForm Model="CouponInput" OnValidSubmit="SaveCoupon">
+            <div class="admin-form-grid">
+                <label>
+                    Promo code
+                    <InputText @bind-Value="CouponInput.Code" />
+                </label>
+
+                <label>
+                    Discount type
+                    <select @bind="CouponInput.Type">
+                        <option>Percentage</option>
+                        <option>Fixed</option>
+                    </select>
+                </label>
+
+                <label>
+                    Discount value
+                    <InputNumber @bind-Value="CouponInput.Value" />
+                </label>
+
+                <label>
+                    Minimum order amount
+                    <InputNumber @bind-Value="CouponInput.Minimum" />
+                </label>
+
+                <label>
+                    Expiry date
+                    <InputDate @bind-Value="CouponInput.Expiry" />
+                </label>
+            </div>
+
+            <button type="submit">Save Coupon</button>
+        </EditForm>
+
+        <p class="admin-hint">
+            Percentage values must be between 1 and 100. Fixed discounts are in PKR.
+        </p>
+    </section>
+
+    <section id="support" class="admin-panel">
+        <h2>Customer Support Inbox</h2>
+
+        @if (Tickets.Count == 0)
+        {
+            <p>No customer queries yet.</p>
+        }
+
+        @foreach (var t in Tickets)
+        {
+            <article class="ticket">
+                <div>
+                    <strong>#@t.TicketId · @t.Subject</strong>
+
+                    <span>
+                        @t.CustomerName · @t.Email ·
+                        @t.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")
+                    </span>
+
+                    <p>@t.Message</p>
+
+                    @if (!string.IsNullOrWhiteSpace(t.AdminReply))
+                    {
+                        <p><b>Previous reply:</b> @t.AdminReply</p>
+                    }
+                </div>
+
+                <div class="ticket-reply">
+                    <textarea value="@GetReply(t.TicketId)"
+                              @oninput="e => SetReply(t.TicketId, e.Value?.ToString())"
+                              placeholder="Write a reply"></textarea>
+
+                    <select @bind="TicketStatuses[t.TicketId]">
+                        <option>Open</option>
+                        <option>In Progress</option>
+                        <option>Resolved</option>
+                    </select>
+
+                    <button @onclick="() => Reply(t.TicketId)">
+                        Save Reply / Status
+                    </button>
+                </div>
+            </article>
+        }
+    </section>
+</section>
+
+<style>
+    .admin-page {
+        max-width: 1440px;
+        margin: 55px auto;
+        padding: 0 5%;
+        color: #493a35;
+    }
+
+    .admin-heading span {
+        letter-spacing: 2px;
+        color: #a77c72;
+        font-size: 12px;
+    }
+
+    .admin-heading h1 {
+        font: 42px Georgia;
+        margin: 10px 0;
+    }
+
+    .admin-heading p,
+    .admin-hint {
+        color: #88766e;
+    }
+
+    .admin-stats {
+        display: grid;
+        grid-template-columns: repeat(4,1fr);
+        gap: 16px;
+        margin: 30px 0;
+    }
+
+        .admin-stats article,
+        .admin-panel {
+            background: white;
+            border: 1px solid #eadfd9;
+            padding: 22px;
+        }
+
+        .admin-stats span {
+            display: block;
+            color: #a77c72;
+            font-size: 11px;
+            letter-spacing: 1px;
+        }
+
+        .admin-stats strong {
+            display: block;
+            font-size: 27px;
+            margin-top: 9px;
+        }
+
+    .admin-tabs {
+        display: flex;
+        gap: 22px;
+        padding: 18px 0;
+        position: sticky;
+        top: 0;
+        background: #fcf9f6;
+        z-index: 2;
+    }
+
+        .admin-tabs a {
+            color: #8f675e;
+        }
+
+    .admin-panel {
+        margin: 20px 0;
+        scroll-margin-top: 70px;
+    }
+
+        .admin-panel h2 {
+            font: 26px Georgia;
+            margin: 0 0 20px;
+        }
+
+    .admin-form-grid {
+        display: grid;
+        grid-template-columns: repeat(2,minmax(0,1fr));
+        gap: 14px;
+        margin-bottom: 15px;
+    }
+
+        .admin-form-grid label {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 13px;
+        }
+
+        .admin-form-grid .wide {
+            grid-column: 1/-1;
+        }
+
+        .admin-form-grid input,
+        .admin-form-grid textarea,
+        .admin-form-grid select,
+        .ticket textarea,
+        .ticket select,
+        .admin-table-wrap select {
+            padding: 11px;
+            border: 1px solid #e5d9d2;
+            background: #fcf9f6;
+            color: #493a35;
+        }
+
+    .admin-panel button {
+        background: #a77c72;
+        color: white;
+        border: 0;
+        padding: 10px 15px;
+        margin: 3px;
+        cursor: pointer;
+    }
+
+        .admin-panel button.secondary {
+            background: #8a7972;
+        }
+
+        .admin-panel button.danger {
+            background: #9c4e4e;
+        }
+
+    .admin-table-wrap {
+        overflow-x: auto;
+        margin-top: 20px;
+    }
+
+        .admin-table-wrap table {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 13px;
+        }
+
+        .admin-table-wrap th,
+        .admin-table-wrap td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid #eee3de;
+        }
+
+        .admin-table-wrap th {
+            color: #a77c72;
+        }
+
+    .ticket {
+        padding: 18px 0;
+        border-top: 1px solid #eee3de;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+    }
+
+        .ticket span {
+            display: block;
+            color: #8a7972;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+
+    .ticket-reply {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .ticket textarea {
+        min-height: 80px;
+    }
+
+    .admin-notice {
+        padding: 12px;
+        background: #edf6ee;
+        color: #427b55;
+    }
+
+    .admin-hint {
+        font-size: 12px;
+    }
+
+    @@media(max-width:700px) {
+        .admin-stats {
+            grid-template-columns: repeat(2,1fr);
+        }
+
+        .admin-form-grid,
+        .ticket {
+            grid-template-columns: 1fr;
+        }
+
+            .admin-form-grid .wide {
+                grid-column: auto;
+            }
+
+        .admin-tabs {
+            overflow: auto;
+        }
+    }
+</style>
+
+@code {
+    private List<Product> Products = new();
+    private List<Order> Orders = new();
+    private List<SupportTicket> Tickets = new();
+
+    private (int Products, int Orders, int Customers, decimal Revenue) Stats;
+
+    private Product ProductInput = new();
+    private CouponForm CouponInput = new();
+    private string Notice = "";
+
+    private Dictionary<int, string> StatusChanges = new();
+    private Dictionary<int, string> Replies = new();
+    private Dictionary<int, string> TicketStatuses = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        await Store.EnsureSchemaAsync();
+
+        Products = await ProductsService.GetProductsAsync();
+        Orders = await Store.GetAllOrdersAsync();
+        Tickets = await Store.GetSupportTicketsAsync();
+        Stats = await Store.GetDashboardStatsAsync();
+
+        foreach (var o in Orders)
+        {
+            StatusChanges[o.OrderId] = o.OrderStatus;
+        }
+
+        foreach (var t in Tickets)
+        {
+            Replies[t.TicketId] = t.AdminReply;
+            TicketStatuses[t.TicketId] = t.Status;
+        }
+    }
+
+    // Customer support reply binding fix
+    private string GetReply(int id)
+    {
+        return Replies.TryGetValue(id, out var value) ? value : "";
+    }
+
+    private void SetReply(int id, string? value)
+    {
+        Replies[id] = value ?? "";
+    }
+
+    private void EditProduct(Product p)
+    {
+        ProductInput = new Product
+        {
+            Id = p.Id,
+            Name = p.Name,
+            Description = p.Description,
+            Category = p.Category,
+            Price = p.Price,
+            Image = p.Image,
+            Badge = p.Badge,
+            StockQuantity = p.StockQuantity
+        };
+    }
+
+    private void ResetProduct()
+    {
+        ProductInput = new();
+    }
+
+   
+    private async Task SaveProduct()
+    {
+        try
+        {
+            bool isNewProduct = ProductInput.Id == 0;
+
+            // Capture product details before saving.
+            var productName = ProductInput.Name.Trim();
+            var productCategory = ProductInput.Category.Trim();
+            var productPrice = ProductInput.Price;
+
+            if (string.IsNullOrWhiteSpace(productName))
+            {
+                Notice = "Please enter a product name.";
+                return;
+            }
+
+            if (productPrice <= 0)
+            {
+                Notice = "Please enter a valid product price greater than zero.";
+                return;
+            }
+
+            await Store.SaveProductAsync(ProductInput);
+
+            if (isNewProduct)
+            {
+                var subscribers =
+                    await Store.GetActiveNewsletterSubscribersAsync();
+
+                var baseUrl = Configuration["AppSettings:BaseUrl"]
+                    ?? throw new InvalidOperationException(
+                        "AppSettings:BaseUrl is missing.");
+
+                var productUrl = $"{baseUrl.TrimEnd('/')}/shop";
+
+                int sent = 0;
+                int failed = 0;
+
+                foreach (var email in subscribers)
+                {
+                    try
+                    {
+                        await EmailSender.SendNewProductNotificationAsync(
+                            email,
+                            productName,
+                            productCategory,
+                            productPrice,
+                            productUrl);
+
+                        sent++;
+                    }
+                    catch (Exception ex)
+                    {
+                        failed++;
+
+                        Logger.LogError(
+                            ex,
+                            "New product notification failed for {Email}",
+                            email);
+                    }
+                }
+
+                Notice =
+                    $"Product added at Rs. {productPrice:N0}. Newsletter emails sent: {sent}. Failed: {failed}.";
+            }
+            else
+            {
+                Notice = "Product updated successfully.";
+            }
+
+            ResetProduct();
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Product save failed.");
+
+            Notice = "Product could not be saved. Check application logs.";
+        }
+    }
+
+
+    private async Task DeleteProduct(int id)
+    {
+        try
+        {
+            await Store.DeleteProductAsync(id);
+            Notice = "Product deleted.";
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            Notice = ex.Message;
+        }
+    }
+
+    private async Task UpdateStatus(int id)
+    {
+        try
+        {
+            var previousOrder = Orders.FirstOrDefault(x => x.OrderId == id);
+
+            var wasDelivered = string.Equals(
+                previousOrder?.OrderStatus,
+                "Delivered",
+                StringComparison.OrdinalIgnoreCase);
+
+            var newStatus = StatusChanges[id];
+
+            await Store.UpdateOrderStatusAsync(id, newStatus);
+
+            if (!wasDelivered &&
+                string.Equals(
+                    newStatus,
+                    "Delivered",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                var customer = await Store.GetOrderCustomerAsync(id);
+
+                if (customer != null &&
+                    !string.IsNullOrWhiteSpace(customer.Value.Email))
+                {
+                    var baseUrl = Configuration["AppSettings:BaseUrl"]
+                        ?? throw new InvalidOperationException(
+                            "AppSettings:BaseUrl is missing.");
+
+                    var ordersUrl =
+                        $"{baseUrl.TrimEnd('/')}/Account/Orders";
+
+                    await EmailSender.SendOrderDeliveredAsync(
+                        customer.Value.Email,
+                        customer.Value.Name,
+                        $"#HER-{id:D6}",
+                        ordersUrl);
+
+                    Notice = "Order marked Delivered. Customer notification email sent.";
+                }
+                else
+                {
+                    Notice = "Order marked Delivered, but customer email was unavailable.";
+                }
+            }
+            else
+            {
+                Notice = "Order status updated.";
+            }
+
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Order status update failed for {OrderId}",
+                id);
+
+            Notice = "Order status updated unsuccessfully or its email could not be sent. Check the application logs.";
+        }
+    }
+
+    private async Task SaveCoupon()
+    {
+        try
+        {
+            await Store.SaveCouponAsync(
+                CouponInput.Code,
+                CouponInput.Type,
+                CouponInput.Value,
+                CouponInput.Minimum,
+                CouponInput.Expiry);
+
+            Notice = "Coupon saved.";
+            CouponInput = new();
+        }
+        catch (Exception ex)
+        {
+            Notice = ex.Message;
+        }
+    }
+
+    private async Task Reply(int id)
+    {
+        try
+        {
+            await Store.ReplyToTicketAsync(
+                id,
+                Replies[id],
+                TicketStatuses[id]);
+
+            Notice = "Support ticket updated.";
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            Notice = ex.Message;
+        }
+    }
+
+    private sealed class CouponForm
+    {
+        public string Code { get; set; } = "";
+        public string Type { get; set; } = "Percentage";
+        public decimal Value { get; set; } = 10;
+        public decimal Minimum { get; set; } = 0;
+        public DateTime? Expiry { get; set; }
+    }
+}

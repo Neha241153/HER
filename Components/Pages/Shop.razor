@@ -1,0 +1,284 @@
+﻿@page "/shop"
+@rendermode InteractiveServer
+
+@using HER.Services
+@using HER.Models
+
+@inject CartService Cart
+@inject ProductService ProductService
+@inject WishlistService Wishlist
+@inject ILogger<Shop> Logger
+
+<PageTitle>Shop | HER.</PageTitle>
+
+<div class="shop-page">
+    <section class="shop-hero">
+        <p class="shop-eyebrow">THE HER. COLLECTION</p>
+        <h1>Find your beauty.</h1>
+        <p>Discover everyday essentials made to make you feel beautiful.</p>
+    </section>
+
+    <section class="shop-content">
+        <div class="shop-toolbar">
+            <div>
+                <h2>All Products</h2>
+                <span>@FilteredProducts.Count() products</span>
+            </div>
+
+            <div class="shop-controls">
+                <input class="shop-search"
+                       type="search"
+                       aria-label="Search products by name, description, or category"
+                       placeholder="Search products..."
+                       @bind="SearchText"
+                       @bind:event="oninput" />
+
+                <select class="shop-sort" @bind="SortOrder">
+                    <option value="featured">Featured</option>
+                    <option value="low">Price: Low to High</option>
+                    <option value="high">Price: High to Low</option>
+                    <option value="name">Name: A to Z</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="shop-categories">
+            @foreach (var category in Categories)
+            {
+                <button class="category-filter @(SelectedCategory == category ? "selected" : "")"
+                        @onclick="() => SelectCategory(category)">
+                    @category
+                </button>
+            }
+        </div>
+
+        @if (IsLoading)
+        {
+            <div class="no-products">
+                <h3>Loading products...</h3>
+            </div>
+        }
+        else if (!string.IsNullOrEmpty(ErrorMessage))
+        {
+            <div class="no-products">
+                <h3>Unable to load products</h3>
+                <p>@ErrorMessage</p>
+                <button @onclick="LoadProducts">Try Again</button>
+            </div>
+        }
+        else if (!FilteredProducts.Any())
+        {
+            <div class="no-products">
+                <h3>No products found</h3>
+                <p>Try another search or category.</p>
+                <button @onclick="ResetFilters">Clear Filters</button>
+            </div>
+        }
+        else
+        {
+            <div class="shop-product-grid">
+                @foreach (var product in FilteredProducts)
+                {
+                    <div class="shop-product-card" @key="product.Id">
+                        <div class="shop-product-image">
+                            <a href="/product/@product.Id" class="shop-image-link">
+                                <img src="@product.Image" alt="@product.Name" />
+                            </a>
+
+                            @if (!string.IsNullOrWhiteSpace(product.Badge))
+                            {
+                                <span class="product-badge">@product.Badge</span>
+                            }
+
+                            <button class="wishlist-add"
+                                    type="button"
+                                    @onclick="() => Wishlist.Toggle(product)"
+                                    aria-label="Toggle wishlist">
+                                @(Wishlist.Contains(product.Id) ? "♥" : "♡")
+                            </button>
+
+                            <button class="quick-add"
+                                    type="button"
+                                    disabled="@(product.StockQuantity <= 0)"
+                                    @onclick="() => AddToCart(product)">
+                                @(product.StockQuantity <= 0
+                                    ? "OUT OF STOCK"
+                                    : "ADD TO CART +")
+                            </button>
+                        </div>
+
+                        <div class="shop-product-info">
+                            <span class="product-category">@product.Category</span>
+
+                            <h3>
+                                <a href="/product/@product.Id">@product.Name</a>
+                            </h3>
+
+                            <p>Rs. @product.Price.ToString("N0")</p>
+
+                            <span class="stock-status @(product.StockQuantity > 0 ? "available" : "unavailable")">
+                                @(product.StockQuantity > 0 ? "In stock" : "Out of stock")
+                            </span>
+
+                            <a href="/product/@product.Id" class="product-details-button">
+                                PRODUCT DETAILS
+                            </a>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        @if (Cart.TotalItems > 0)
+        {
+            <div class="cart-message">
+                @Cart.TotalItems item(s) in your cart.
+                <a href="/cart">View Cart →</a>
+            </div>
+        }
+    </section>
+</div>
+
+<style>
+    .shop-product-info .product-details-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-top: 12px;
+        padding: 11px 16px;
+        border: 1px solid #a77c72;
+        color: #8f675e;
+        background: transparent;
+        text-decoration: none;
+        font-size: 10px;
+        letter-spacing: 1.2px;
+        font-weight: 600;
+        transition: background .2s ease, color .2s ease;
+    }
+
+        .shop-product-info .product-details-button:hover {
+            background: #a77c72;
+            color: white;
+        }
+</style>
+
+@code {
+    [SupplyParameterFromQuery(Name = "category")]
+    public string? CategoryFromQuery { get; set; }
+
+    private string SearchText = "";
+    private string SelectedCategory = "All";
+    private string SortOrder = "featured";
+
+    private bool IsLoading = true;
+    private string ErrorMessage = "";
+
+    private List<string> Categories = new()
+    {
+        "All", "Lips", "Face", "Eyes", "Beauty Tools"
+    };
+
+    private List<Product> Products = new();
+
+    private IEnumerable<Product> FilteredProducts
+    {
+        get
+        {
+            var result = Products.AsEnumerable();
+
+            if (!string.Equals(
+                SelectedCategory,
+                "All",
+                StringComparison.OrdinalIgnoreCase))
+            {
+                result = result.Where(product =>
+                    string.Equals(
+                        product.Category?.Trim(),
+                        SelectedCategory,
+                        StringComparison.OrdinalIgnoreCase));
+            }
+
+            var searchTerm = SearchText.Trim();
+
+            if (searchTerm.Length > 0)
+            {
+                result = result.Where(product =>
+                    (product.Name?.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ?? false)
+                    || (product.Description?.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ?? false)
+                    || (product.Category?.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ?? false));
+            }
+
+            result = SortOrder switch
+            {
+                "low" => result.OrderBy(p => p.Price),
+                "high" => result.OrderByDescending(p => p.Price),
+                "name" => result.OrderBy(p => p.Name),
+                _ => result.OrderBy(p => p.Id)
+            };
+
+            return result;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        ApplyCategoryFromQuery();
+        await LoadProducts();
+    }
+
+    private void ApplyCategoryFromQuery()
+    {
+        SelectedCategory = CategoryFromQuery?.ToLowerInvariant() switch
+        {
+            "lipstick" or "lips" => "Lips",
+            "face" => "Face",
+            "eyes" => "Eyes",
+            "tools" or "beauty tools" => "Beauty Tools",
+            _ => "All"
+        };
+    }
+
+    private async Task LoadProducts()
+    {
+        IsLoading = true;
+        ErrorMessage = "";
+
+        try
+        {
+            Products = await ProductService.GetProductsAsync();
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Unable to load the product catalog.");
+            ErrorMessage = "We could not load products. Please try again.";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private void SelectCategory(string category)
+    {
+        SelectedCategory = category;
+    }
+
+    private void ResetFilters()
+    {
+        SearchText = "";
+        SelectedCategory = "All";
+        SortOrder = "featured";
+    }
+
+    private Task AddToCart(Product product)
+    {
+        if (product.StockQuantity <= 0)
+            return Task.CompletedTask;
+
+        return Cart.AddToCart(
+            product.Id,
+            product.Name,
+            product.Price,
+            product.Image);
+    }
+}

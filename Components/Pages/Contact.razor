@@ -1,0 +1,268 @@
+@page "/contact"
+@rendermode InteractiveServer
+
+@using System.ComponentModel.DataAnnotations
+@using HER.Data
+@using HER.Services
+@using Microsoft.AspNetCore.Identity
+
+@inject StoreManagementService Store
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject UserManager<ApplicationUser> UserManager
+@inject IConfiguration Configuration
+
+<PageTitle>Contact | HER.</PageTitle>
+
+<div class="contact-page">
+
+    <section class="contact-heading">
+        <span class="contact-eyebrow">A LITTLE NOTE GOES A LONG WAY</span>
+
+        <h1>Let's talk <span>beauty.</span></h1>
+
+        <p>
+            Questions, thoughtful feedback or beauty advice?
+            We'd love to hear from you.
+        </p>
+
+        <div class="heading-divider">
+            <span></span>
+            <i>HER.</i>
+            <span></span>
+        </div>
+    </section>
+
+    <div class="contact-layout">
+
+        <aside class="contact-details">
+
+            <div class="care-icon">H.</div>
+
+            <span class="details-eyebrow">HERE FOR YOU</span>
+
+            <h2>Customer<br />Care.</h2>
+
+            <p class="details-description">
+                Your experience matters to us.
+                Send us your questions or feedback and
+                our team will be happy to assist.
+            </p>
+
+            @if (!string.IsNullOrWhiteSpace(ContactEmail))
+            {
+                <div class="contact-detail-item">
+                    <span class="detail-label">EMAIL US</span>
+
+                    <a href="mailto:@ContactEmail" class="contact-email-link">
+                        @ContactEmail
+                    </a>
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(WhatsAppUrl))
+            {
+                <div class="contact-detail-item">
+                    <span class="detail-label">WHATSAPP SUPPORT</span>
+
+                    <a href="@WhatsAppUrl"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="contact-email-link">
+                        Chat with HER. Support
+                    </a>
+                </div>
+            }
+
+            <div class="contact-detail-item support-link">
+                <span class="detail-label">NEED AN UPDATE?</span>
+
+                <a href="/my-support">
+                    View my support queries
+                    <span class="arrow">→</span>
+                </a>
+            </div>
+
+            <div class="details-bottom">
+                <span>WITH LOVE,</span>
+                <strong>HER.</strong>
+            </div>
+
+        </aside>
+
+        <section class="contact-form-section">
+
+            <div class="form-heading">
+                <span>GET IN TOUCH</span>
+                <h2>Send us a message.</h2>
+                <p>Fill in the details below and we'll get back to you.</p>
+            </div>
+
+            <EditForm Model="Message"
+                      OnValidSubmit="Submit"
+                      class="contact-form">
+
+                <DataAnnotationsValidator />
+
+                <ValidationSummary />
+
+                <div class="contact-field">
+                    <label for="contact-name">YOUR NAME</label>
+
+                    <InputText id="contact-name"
+                               @bind-Value="Message.Name"
+                               placeholder="Enter your full name" />
+
+                    <ValidationMessage For="@(() => Message.Name)" />
+                </div>
+
+                <div class="contact-field">
+                    <label for="contact-email">EMAIL ADDRESS</label>
+
+                    <InputText id="contact-email"
+                               @bind-Value="Message.Email"
+                               placeholder="you@example.com" />
+
+                    <ValidationMessage For="@(() => Message.Email)" />
+                </div>
+
+                <div class="contact-field">
+                    <label for="contact-subject">SUBJECT</label>
+
+                    <InputText id="contact-subject"
+                               @bind-Value="Message.Subject"
+                               placeholder="What would you like to discuss?" />
+
+                    <ValidationMessage For="@(() => Message.Subject)" />
+                </div>
+
+                <div class="contact-field">
+                    <label for="contact-message">YOUR MESSAGE</label>
+
+                    <InputTextArea id="contact-message"
+                                   @bind-Value="Message.Body"
+                                   placeholder="Write your message here..." />
+
+                    <ValidationMessage For="@(() => Message.Body)" />
+                </div>
+
+                <button type="submit" disabled="@Submitting">
+                    @(Submitting ? "SENDING MESSAGE..." : "SEND MESSAGE")
+                    @if (!Submitting)
+                    {
+                        <span>→</span>
+                    }
+                </button>
+
+                @if (!string.IsNullOrWhiteSpace(StatusMessage))
+                {
+                    <p class="contact-status @(IsSuccess ? "success" : "error")"
+                       role="status">
+                        @StatusMessage
+                    </p>
+                }
+
+            </EditForm>
+
+            <div class="form-footer">
+                <span>THANK YOU FOR CHOOSING HER.</span>
+                <span>WE LOOK FORWARD TO HEARING FROM YOU.</span>
+            </div>
+
+        </section>
+
+    </div>
+
+</div>
+
+@code {
+    private ContactMessage Message = new();
+
+    private bool Submitting;
+    private bool IsSuccess;
+
+    private string StatusMessage = "";
+
+    private string? ContactEmail =>
+        Configuration["Contact:Email"];
+
+    private string? WhatsAppUrl
+    {
+        get
+        {
+            var number = Configuration["Contact:WhatsAppNumber"];
+
+            if (string.IsNullOrWhiteSpace(number))
+                return null;
+
+            var digits = new string(number
+                .Where(char.IsDigit)
+                .ToArray());
+
+            return string.IsNullOrWhiteSpace(digits)
+                ? null
+                : $"https://wa.me/{digits}";
+        }
+    }
+
+    private async Task Submit()
+    {
+        if (Submitting)
+            return;
+
+        Submitting = true;
+        StatusMessage = "";
+        IsSuccess = false;
+
+        try
+        {
+            var state = await AuthenticationStateProvider
+                .GetAuthenticationStateAsync();
+
+            var user = await UserManager.GetUserAsync(state.User);
+
+            var id = await Store.CreateSupportTicketAsync(
+                user?.Id,
+                Message.Name,
+                Message.Email,
+                Message.Subject,
+                Message.Body);
+
+            StatusMessage =
+                $"Your query #{id} has been submitted successfully.";
+
+            IsSuccess = true;
+            Message = new ContactMessage();
+        }
+        catch (Exception)
+        {
+            StatusMessage =
+                "We could not submit your message. Please try again later.";
+
+            IsSuccess = false;
+        }
+        finally
+        {
+            Submitting = false;
+        }
+    }
+
+    private sealed class ContactMessage
+    {
+        [Required(ErrorMessage = "Please enter your name.")]
+        [StringLength(100)]
+        public string Name { get; set; } = "";
+
+        [Required(ErrorMessage = "Please enter your email.")]
+        [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Please enter a subject.")]
+        [StringLength(150)]
+        public string Subject { get; set; } = "";
+
+        [Required(ErrorMessage = "Please enter your message.")]
+        [StringLength(2000, MinimumLength = 10,
+            ErrorMessage = "Your message must be between 10 and 2000 characters.")]
+        public string Body { get; set; } = "";
+    }
+}

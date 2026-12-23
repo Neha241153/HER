@@ -1,0 +1,112 @@
+﻿@inherits LayoutComponentBase
+@inject HER.Services.CartService CartServiceInstance
+@implements IDisposable
+
+<div class="her-site">
+
+ 
+    <header class="her-header">
+
+        <a href="/" class="her-logo">
+            HER<span>.</span>
+        </a>
+
+        <NavMenu />
+
+        <div class="header-actions">
+
+            <AuthorizeView>
+                <Authorized>
+                    <a href="/Account/Manage" class="account-link">
+                        My Account
+                    </a>
+                </Authorized>
+
+                <NotAuthorized>
+                    <a href="/Account/Login" class="account-link">
+                        Sign In
+                    </a>
+                </NotAuthorized>
+            </AuthorizeView>
+
+            <a href="/wishlist" class="header-icon" aria-label="Wishlist">
+                ♡
+            </a>
+
+            <a href="/cart" class="header-icon cart-icon" aria-label="Shopping bag">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M5 8h14l1 13H4L5 8Z" />
+                    <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+                </svg>
+                @if (CartServiceInstance.TotalItems > 0)
+                {
+                    <span class="cart-count">@CartServiceInstance.TotalItems</span>
+                }
+            </a>
+
+        </div>
+
+    </header>
+
+
+    <main class="her-main">
+        @Body
+    </main>
+
+    <footer class="her-footer">
+
+        <div class="footer-brand">
+            HER<span>.</span>
+            <p>Beauty begins with you.</p>
+        </div>
+
+        <div class="footer-links">
+            <a href="/">Home</a>
+            <a href="/shop">Shop</a>
+            <a href="/about">About</a>
+            <a href="/contact">Contact</a>
+            <a href="/Account/Login">My Account</a>
+        </div>
+
+        <div class="footer-social">
+            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" aria-label="Instagram">Instagram</a>
+            <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" aria-label="Facebook">Facebook</a>
+            <a href="https://tiktok.com" target="_blank" rel="noopener noreferrer" aria-label="TikTok">TikTok</a>
+        </div>
+
+        <p class="copyright">
+            © 2026 HER. All rights reserved.
+        </p>
+
+    </footer>
+
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">×</span>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        CartServiceInstance.OnCartChanged += HandleCartChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await CartServiceInstance.InitializeAsync();
+    }
+
+    private void HandleCartChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        CartServiceInstance.OnCartChanged -= HandleCartChanged;
+    }
+}

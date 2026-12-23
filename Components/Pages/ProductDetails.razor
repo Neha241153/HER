@@ -1,0 +1,750 @@
+@page "/product/{Id:int}"
+@rendermode InteractiveServer
+
+@using HER.Models
+@using HER.Services
+@using HER.Data
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Components.Forms
+@using System.ComponentModel.DataAnnotations
+
+@inject ProductService ProductService
+@inject CartService Cart
+@inject WishlistService Wishlist
+@inject ILogger<ProductDetails> Logger
+@inject StoreManagementService Store
+@inject UserManager<ApplicationUser> UserManager
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>@(Product?.Name ?? "Product") | HER.</PageTitle>
+
+@if (IsLoading)
+{
+    <div class="product-detail-page">
+        <div class="detail-loading">Loading product...</div>
+    </div>
+}
+else if (!string.IsNullOrEmpty(ErrorMessage))
+{
+    <div class="product-detail-page">
+        <div class="detail-empty">
+            <h1>Unable to load product</h1>
+            <p>@ErrorMessage</p>
+            <a href="/shop">Back to Shop</a>
+        </div>
+    </div>
+}
+else if (Product == null)
+{
+    <div class="product-detail-page">
+        <div class="detail-empty">
+            <h1>Product unavailable</h1>
+            <p>The requested beauty essential could not be found.</p>
+            <a href="/shop">Back to Shop</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="product-detail-page">
+
+        <div class="detail-breadcrumb">
+            <a href="/">Home</a>
+            <span>/</span>
+            <a href="/shop">Shop</a>
+            <span>/</span>
+            <strong>@Product.Name</strong>
+        </div>
+
+        <div class="detail-layout">
+
+            <div class="detail-gallery">
+
+                <img src="@CurrentProductImage"
+                     alt="@($"{Product.Name} - {SelectedShade}")"
+                     class="main-product-image" />
+
+                @if (!string.IsNullOrEmpty(Product.Badge))
+                {
+                    <span class="detail-badge">@Product.Badge</span>
+                }
+
+            </div>
+
+            <div class="detail-info">
+
+                <span class="detail-category">@Product.Category</span>
+
+                <h1>@Product.Name</h1>
+
+                <p class="detail-price">
+                    Rs. @Product.Price.ToString("N0")
+                </p>
+
+                <p class="detail-description">
+                    @(string.IsNullOrEmpty(Product.Description)
+                        ? "A premium HER. beauty essential designed for effortless everyday wear."
+                        : Product.Description)
+                </p>
+
+                @if (Product.Shades.Count > 0)
+                {
+                    <div class="product-shade-section">
+
+                        <label class="shade-heading">
+                            CHOOSE YOUR SHADE
+                        </label>
+
+                        <p class="selected-shade">
+                            Selected:
+                            <strong>@SelectedShade</strong>
+                        </p>
+
+                        <div class="shade-image-grid">
+
+                            @foreach (var shade in Product.Shades)
+                            {
+                                <button type="button"
+                                        class="shade-image-card @(SelectedShade == shade.ShadeName ? "selected" : "")"
+                                        @onclick="() => SelectShade(shade.ShadeName)"
+                                        aria-pressed="@(SelectedShade == shade.ShadeName)"
+                                        title="@shade.ShadeName">
+
+                                    <img src="@GetShadeImage(shade)"
+                                         alt="@($"{Product.Name} - {shade.ShadeName}")" />
+
+                                    <span>@shade.ShadeName</span>
+
+                                    <span class="shade-color"
+                                          style="background-color:@(string.IsNullOrWhiteSpace(shade.HexColor) ? "#d8b6a5" : shade.HexColor)">
+                                    </span>
+
+                                </button>
+                            }
+
+                        </div>
+
+                    </div>
+                }
+
+                <div class="stock-line">
+
+                    <span class="stock-dot @(Product.StockQuantity > 0 ? "in-stock" : "out-stock")"></span>
+
+                    @(Product.StockQuantity > 0 ? "In stock" : "Out of stock")
+
+                    @if (Product.StockQuantity > 0 && Product.StockQuantity <= 10)
+                    {
+                        <small>@Product.StockQuantity left</small>
+                    }
+
+                </div>
+
+                <div class="detail-actions">
+
+                    <div class="detail-quantity">
+
+                        <button type="button"
+                                @onclick="DecreaseQuantity"
+                                disabled="@(Quantity <= 1)">
+                            −
+                        </button>
+
+                        <span>@Quantity</span>
+
+                        <button type="button"
+                                @onclick="IncreaseQuantity"
+                                disabled="@(Quantity >= Product.StockQuantity)">
+                            +
+                        </button>
+
+                    </div>
+
+                    <button type="button"
+                            class="detail-add"
+                            disabled="@(Product.StockQuantity <= 0)"
+                            @onclick="AddToCart">
+                        ADD TO BAG
+                    </button>
+
+                    <button type="button"
+                            class="detail-wishlist @(Wishlist.Contains(Product.Id) ? "saved" : "")"
+                            @onclick="ToggleWishlist"
+                            aria-label="Toggle wishlist">
+
+                        @(Wishlist.Contains(Product.Id) ? "♥" : "♡")
+
+                    </button>
+
+                </div>
+
+                @if (!string.IsNullOrEmpty(Message))
+                {
+                    <p class="detail-message" role="status">@Message</p>
+                }
+
+                <div class="detail-perks">
+                    <span>Premium packaging</span>
+                    <span>Free delivery above Rs. 3,000</span>
+                </div>
+
+            </div>
+
+        </div>
+
+        <section class="related-section review-section" id="reviews">
+
+            <div class="related-heading">
+                <span>REAL CUSTOMER EXPERIENCES</span>
+                <h2>Reviews & Ratings</h2>
+            </div>
+
+            @if (Reviews.Count > 0)
+            {
+                <div class="review-summary">
+
+                    <strong>
+                        @Reviews.Average(x => x.Rating).ToString("0.0") / 5
+                    </strong>
+
+                    <span>@Reviews.Count customer review(s)</span>
+
+                </div>
+
+                @foreach (var review in Reviews)
+                {
+                    <article class="customer-review">
+
+                        <strong>@review.CustomerName</strong>
+
+                        <span class="review-stars">
+                            @(new string('★', review.Rating))@(new string('☆', 5 - review.Rating))
+                        </span>
+
+                        <p>@review.ReviewText</p>
+
+                        <small>
+                            @review.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")
+                            · Verified purchase
+                        </small>
+
+                    </article>
+                }
+            }
+            else
+            {
+                <p>No reviews yet. Be the first verified customer to review this product.</p>
+            }
+
+            @if (CanLeaveReview)
+            {
+                <div class="review-form-container">
+
+                    <h3>Write your review</h3>
+
+                    <EditForm Model="ReviewInput" OnValidSubmit="SubmitReview">
+
+                        <DataAnnotationsValidator />
+
+                        <label for="review-rating">Rating</label>
+
+                        <InputSelect id="review-rating"
+                                     class="review-input"
+                                     @bind-Value="ReviewInput.Rating">
+
+                            <option value="5">5 - Excellent</option>
+                            <option value="4">4 - Very good</option>
+                            <option value="3">3 - Good</option>
+                            <option value="2">2 - Fair</option>
+                            <option value="1">1 - Poor</option>
+
+                        </InputSelect>
+
+                        <label for="review-text">Your review</label>
+
+                        <InputTextArea id="review-text"
+                                       class="review-input"
+                                       @bind-Value="ReviewInput.Text" />
+
+                        <ValidationMessage For="@(() => ReviewInput.Text)" />
+
+                        <button type="submit" disabled="@IsSubmittingReview">
+                            @(IsSubmittingReview ? "SUBMITTING..." : "SUBMIT REVIEW")
+                        </button>
+
+                    </EditForm>
+
+                </div>
+            }
+            else if (IsSignedIn)
+            {
+                <p class="review-notice">
+                    You can submit one review after your order has been marked Delivered.
+                    If you have already reviewed this product, your review is shown above.
+                </p>
+            }
+            else
+            {
+                <p class="review-notice">
+                    <a href="/Account/Login">Sign in</a>
+                    to submit a verified-purchase review.
+                </p>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(ReviewMessage))
+            {
+                <p role="status" class="review-message">@ReviewMessage</p>
+            }
+
+        </section>
+
+        @if (RelatedProducts.Count > 0)
+        {
+            <section class="related-section">
+
+                <div class="related-heading">
+                    <span>YOU MAY ALSO LIKE</span>
+                    <h2>Related beauty</h2>
+                </div>
+
+                <div class="related-grid">
+
+                    @foreach (var item in RelatedProducts)
+                    {
+                        <a href="/product/@item.Id" class="related-card">
+
+                            <div class="related-image">
+                                <img src="@item.Image" alt="@item.Name" />
+                            </div>
+
+                            <span>@item.Category</span>
+
+                            <h3>@item.Name</h3>
+
+                            <p>Rs. @item.Price.ToString("N0")</p>
+
+                        </a>
+                    }
+
+                </div>
+
+            </section>
+        }
+
+    </div>
+}
+
+<style>
+    .product-shade-section {
+        margin: 28px 0;
+    }
+
+    .shade-heading {
+        display: block;
+        margin-bottom: 12px;
+        font-size: 12px;
+        letter-spacing: 1.5px;
+        color: #88766e;
+    }
+
+    .shade-image-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 14px;
+    }
+
+    .shade-image-card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 9px;
+        padding: 7px;
+        border: 1px solid #eadfd9;
+        background: #fff;
+        color: #88766e;
+        cursor: pointer;
+        transition: border-color .2s ease, transform .2s ease;
+        min-width: 0;
+    }
+
+        .shade-image-card:hover {
+            transform: translateY(-2px);
+            border-color: #a77c72;
+        }
+
+        .shade-image-card.selected {
+            border: 2px solid #a77c72;
+            padding: 6px;
+        }
+
+        .shade-image-card img {
+            display: block;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            object-fit: cover;
+            background: #fcf7f4;
+        }
+
+        .shade-image-card span:not(.shade-color) {
+            font-size: 11px;
+            text-align: center;
+            line-height: 1.4;
+        }
+
+    .shade-color {
+        width: 17px;
+        height: 17px;
+        border-radius: 50%;
+        border: 1px solid #e5d8d1;
+    }
+
+    .selected-shade {
+        margin: 8px 0;
+        font-size: 13px;
+        color: #88766e;
+    }
+
+        .selected-shade strong {
+            color: #493a35;
+        }
+
+    .review-summary {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 20px 0;
+        color: #88766e;
+    }
+
+        .review-summary strong {
+            font-size: 22px;
+            color: #493a35;
+        }
+
+    .customer-review {
+        padding: 20px 0;
+        border-bottom: 1px solid #eadfd9;
+    }
+
+        .customer-review strong,
+        .customer-review .review-stars {
+            display: block;
+            margin-bottom: 8px;
+        }
+
+    .review-stars {
+        color: #a77c72;
+        letter-spacing: 2px;
+    }
+
+    .customer-review p {
+        margin: 8px 0;
+    }
+
+    .customer-review small {
+        color: #88766e;
+    }
+
+    .review-form-container {
+        max-width: 550px;
+        margin-top: 30px;
+        padding: 25px;
+        background: #fcf7f4;
+    }
+
+        .review-form-container h3 {
+            margin-top: 0;
+        }
+
+        .review-form-container label {
+            display: block;
+            margin: 15px 0 7px;
+            font-size: 13px;
+        }
+
+    .review-input {
+        display: block;
+        width: 100%;
+        padding: 12px;
+        border: 1px solid #eadfd9;
+        background: white;
+        color: #493a35;
+        box-sizing: border-box;
+    }
+
+    .review-form-container textarea {
+        min-height: 120px;
+        resize: vertical;
+    }
+
+    .review-form-container button {
+        margin-top: 18px;
+        padding: 13px 22px;
+        border: none;
+        background: #a77c72;
+        color: white;
+        cursor: pointer;
+    }
+
+        .review-form-container button:disabled {
+            opacity: .6;
+            cursor: not-allowed;
+        }
+
+    .review-notice,
+    .review-message {
+        margin-top: 20px;
+        color: #88766e;
+    }
+
+    @@media (max-width: 600px) {
+        .shade-image-grid {
+            gap: 7px;
+        }
+
+        .shade-image-card {
+            padding: 5px;
+        }
+
+            .shade-image-card span:not(.shade-color) {
+                font-size: 10px;
+            }
+    }
+</style>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Product? Product;
+
+    private List<Product> RelatedProducts = new();
+
+    private bool IsLoading = true;
+    private bool IsSignedIn;
+    private bool IsSubmittingReview;
+
+    private string ErrorMessage = "";
+    private string Message = "";
+    private string ReviewMessage = "";
+    private string SelectedShade = "";
+
+    private int Quantity = 1;
+
+    private List<ProductReviewView> Reviews = new();
+
+    private bool CanLeaveReview;
+
+    private ReviewForm ReviewInput = new();
+
+    private string CurrentProductImage
+    {
+        get
+        {
+            var selected = Product?.Shades.FirstOrDefault(
+                s => s.ShadeName == SelectedShade);
+
+            return !string.IsNullOrWhiteSpace(selected?.ImageURL)
+                ? selected.ImageURL
+                : Product?.Image ?? "";
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        IsLoading = true;
+
+        ErrorMessage = "";
+        Message = "";
+        ReviewMessage = "";
+
+        CanLeaveReview = false;
+        IsSignedIn = false;
+
+        Product = null;
+        RelatedProducts.Clear();
+        Reviews.Clear();
+
+        try
+        {
+            var products = await ProductService.GetProductsAsync();
+
+            Product = products.FirstOrDefault(p => p.Id == Id);
+
+            if (Product != null)
+            {
+                RelatedProducts = products
+                    .Where(p => p.Id != Id && p.Category == Product.Category)
+                    .Take(4)
+                    .ToList();
+
+                SelectedShade =
+                    Product.Shades.FirstOrDefault()?.ShadeName ?? "";
+
+                Reviews = await Store.GetReviewsAsync(Id);
+
+                var auth = await AuthenticationStateProvider
+                    .GetAuthenticationStateAsync();
+
+                var user = await UserManager.GetUserAsync(auth.User);
+
+                IsSignedIn = user != null;
+
+                if (user != null)
+                {
+                    CanLeaveReview =
+                        await Store.CanReviewAsync(Id, user.Id);
+                }
+            }
+
+            Quantity = 1;
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(
+                exception,
+                "Unable to load product {ProductId}.",
+                Id);
+
+            Product = null;
+
+            ErrorMessage =
+                "We could not load this product. Please try again later.";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private string GetShadeImage(ProductShade shade)
+    {
+        return !string.IsNullOrWhiteSpace(shade.ImageURL)
+            ? shade.ImageURL
+            : Product?.Image ?? "";
+    }
+
+    private void SelectShade(string shadeName)
+    {
+        SelectedShade = shadeName;
+        Message = "";
+    }
+
+    private void IncreaseQuantity()
+    {
+        if (Product != null && Quantity < Product.StockQuantity)
+        {
+            Quantity++;
+        }
+    }
+
+    private void DecreaseQuantity()
+    {
+        if (Quantity > 1)
+        {
+            Quantity--;
+        }
+    }
+
+    private async Task AddToCart()
+    {
+        if (Product == null || Product.StockQuantity <= 0)
+            return;
+
+        if (Product.Shades.Count > 0 &&
+            string.IsNullOrWhiteSpace(SelectedShade))
+        {
+            Message = "Please select a shade before adding to your bag.";
+            return;
+        }
+
+        await Cart.AddToCart(
+            Product.Id,
+            Product.Name,
+            Product.Price,
+            CurrentProductImage,
+            Quantity,
+            SelectedShade);
+
+        Message = $"{Quantity} item(s) added to your bag.";
+    }
+
+    private async Task SubmitReview()
+    {
+        if (IsSubmittingReview)
+            return;
+
+        IsSubmittingReview = true;
+        ReviewMessage = "";
+
+        try
+        {
+            var auth = await AuthenticationStateProvider
+                .GetAuthenticationStateAsync();
+
+            var user = await UserManager.GetUserAsync(auth.User);
+
+            if (user == null)
+            {
+                IsSignedIn = false;
+                CanLeaveReview = false;
+                ReviewMessage = "Please sign in to submit a review.";
+                return;
+            }
+
+            await Store.AddReviewAsync(
+                Id,
+                user.Id,
+                ReviewInput.Rating,
+                ReviewInput.Text);
+
+            Reviews = await Store.GetReviewsAsync(Id);
+
+            CanLeaveReview = false;
+            ReviewInput = new();
+
+            ReviewMessage =
+                "Thank you. Your verified-purchase review has been submitted.";
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Unable to submit review for product {ProductId}.",
+                Id);
+
+            ReviewMessage =
+                "We could not submit your review. Please try again.";
+        }
+        finally
+        {
+            IsSubmittingReview = false;
+        }
+    }
+
+    private void ToggleWishlist()
+    {
+        if (Product == null)
+            return;
+
+        Wishlist.Toggle(Product);
+
+        Message = Wishlist.Contains(Product.Id)
+            ? "Added to your wishlist."
+            : "Removed from your wishlist.";
+    }
+
+    private sealed class ReviewForm
+    {
+        public int Rating { get; set; } = 5;
+
+        [Required(ErrorMessage = "Please enter your review.")]
+        [StringLength(
+            1000,
+            MinimumLength = 3,
+            ErrorMessage = "Your review must be between 3 and 1000 characters.")]
+        public string Text { get; set; } = "";
+    }
+}

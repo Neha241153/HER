@@ -1,0 +1,245 @@
+﻿@using System.ComponentModel.DataAnnotations
+@using HER.Services
+@inject NewsletterService NewsletterService
+@inject ILogger<NewsletterSignup> Logger
+
+<section class="newsletter-section">
+    <div class="newsletter-content">
+
+        <span class="newsletter-eyebrow">
+            A LITTLE LOVE IN YOUR INBOX
+        </span>
+
+        <h2>
+            Stay in the <em>glow.</em>
+        </h2>
+
+        <p>
+            Be the first to discover new arrivals, exclusive offers
+            and all things beauty.
+        </p>
+
+        <EditForm Model="Subscriber" OnValidSubmit="SubscribeAsync"
+                  class="newsletter-form">
+
+            <DataAnnotationsValidator />
+
+            <div class="newsletter-input-wrap">
+                <InputText @bind-Value="Subscriber.Email"
+                           type="email"
+                           placeholder="Enter your email address"
+                           autocomplete="email"
+                           aria-label="Email address"
+                           disabled="@IsSubmitting" />
+
+                <button type="submit" disabled="@IsSubmitting">
+                    @(IsSubmitting ? "SUBMITTING..." : "SUBSCRIBE")
+                    <span>→</span>
+                </button>
+            </div>
+
+            <ValidationMessage For="@(() => Subscriber.Email)" />
+
+        </EditForm>
+
+        @if (!string.IsNullOrWhiteSpace(StatusMessage))
+        {
+            <p class="newsletter-status @(IsSuccess ? "success" : "error")"
+               role="status">
+                @StatusMessage
+            </p>
+        }
+
+        <span class="newsletter-privacy">
+            By subscribing, you agree to receive HER. beauty updates.
+        </span>
+
+    </div>
+</section>
+
+<style>
+    .newsletter-section {
+        padding: 85px 20px;
+        text-align: center;
+        background: #f7f0eb;
+        color: #493a35;
+    }
+
+    .newsletter-content {
+        max-width: 680px;
+        margin: auto;
+    }
+
+    .newsletter-eyebrow {
+        display: block;
+        margin-bottom: 25px;
+        color: #a77c72;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 2.5px;
+    }
+
+    .newsletter-section h2 {
+        margin: 0 0 20px;
+        color: #493a35;
+        font: 400 clamp(36px, 5vw, 54px)/1.15 Georgia, serif;
+    }
+
+    .newsletter-section h2 em {
+        color: #b58b80;
+        font-style: italic;
+    }
+
+    .newsletter-section > .newsletter-content > p {
+        margin: 0 0 35px;
+        color: #78665e;
+        font-size: 14px;
+        line-height: 1.8;
+    }
+
+    .newsletter-form {
+        max-width: 550px;
+        margin: auto;
+    }
+
+    .newsletter-input-wrap {
+        display: flex;
+        align-items: stretch;
+        border-bottom: 1px solid #b99a8f;
+    }
+
+    .newsletter-input-wrap input {
+        flex: 1;
+        min-width: 0;
+        padding: 17px 8px;
+        border: 0;
+        outline: none;
+        background: transparent;
+        color: #493a35;
+        font: inherit;
+        font-size: 14px;
+    }
+
+    .newsletter-input-wrap input::placeholder {
+        color: #9b8981;
+    }
+
+    .newsletter-input-wrap input:focus {
+        box-shadow: inset 0 -2px #a77c72;
+    }
+
+    .newsletter-input-wrap button {
+        padding: 0 12px;
+        border: 0;
+        background: transparent;
+        color: #8f675e;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 1px;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .newsletter-input-wrap button span {
+        margin-left: 7px;
+        font-size: 17px;
+    }
+
+    .newsletter-input-wrap button:disabled {
+        opacity: .5;
+        cursor: not-allowed;
+    }
+
+    .newsletter-privacy {
+        display: block;
+        margin-top: 24px;
+        color: #98877f;
+        font-size: 11px;
+        line-height: 1.7;
+    }
+
+    .newsletter-status {
+        margin: 18px 0 0 !important;
+        font-size: 13px !important;
+    }
+
+    .newsletter-status.success {
+        color: #52745b !important;
+    }
+
+    .newsletter-status.error,
+    .newsletter-form ::deep .validation-message {
+        color: #a34f45 !important;
+    }
+
+    @@media (max-width: 520px) {
+        .newsletter-section {
+            padding: 65px 18px;
+        }
+
+        .newsletter-input-wrap input {
+            font-size: 12px;
+        }
+
+        .newsletter-input-wrap button {
+            font-size: 9px;
+            padding: 0 5px;
+        }
+    }
+</style>
+
+@code {
+    private SubscriberInput Subscriber = new();
+    private bool IsSubmitting;
+    private bool IsSuccess;
+    private string StatusMessage = "";
+
+    private async Task SubscribeAsync()
+    {
+        if (IsSubmitting)
+            return;
+
+        IsSubmitting = true;
+        StatusMessage = "";
+        IsSuccess = false;
+
+        try
+        {
+            var result = await NewsletterService.SubscribeAsync(
+                Subscriber.Email);
+
+            if (result == NewsletterSubscribeResult.Subscribed)
+            {
+                IsSuccess = true;
+                StatusMessage =
+                    "Thank you for subscribing! Welcome to the HER. community.";
+
+                Subscriber = new();
+            }
+            else
+            {
+                StatusMessage =
+                    "This email address is already subscribed.";
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Newsletter subscription failed.");
+
+            StatusMessage =
+                "We could not process your subscription. Please try again.";
+        }
+        finally
+        {
+            IsSubmitting = false;
+        }
+    }
+
+    private sealed class SubscriberInput
+    {
+        [Required(ErrorMessage = "Please enter your email address.")]
+        [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+        [StringLength(256)]
+        public string Email { get; set; } = "";
+    }
+}

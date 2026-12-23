@@ -1,0 +1,78 @@
+﻿@implements IDisposable
+@inject NavigationManager NavigationManager
+
+<div class="her-navigation">
+
+    <input type="checkbox"
+           id="her-menu-toggle"
+           class="menu-toggle" />
+
+    <label for="her-menu-toggle" class="menu-icon">
+        ☰
+    </label>
+
+    <nav class="her-nav-links">
+
+        <NavLink href="/"
+                 Match="NavLinkMatch.All"
+                 class="nav-link">
+            Home
+        </NavLink>
+
+        <NavLink href="/shop" class="nav-link">
+            Shop
+        </NavLink>
+
+        <NavLink href="/about" class="nav-link">
+            About
+        </NavLink>
+
+        <NavLink href="/contact" class="nav-link">
+            Contact
+        </NavLink>
+
+        <AuthorizeView Roles="@HER.Data.ApplicationRoles.Admin">
+            <Authorized>
+                <NavLink href="/admin" class="nav-link">
+                    Admin Dashboard
+                </NavLink>
+            </Authorized>
+        </AuthorizeView>
+
+        <AuthorizeView>
+            <Authorized>
+                <form action="/Account/Logout"
+                      method="post"
+                      class="logout-form">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="ReturnUrl" value="" />
+                    <button type="submit" class="nav-link logout-button">
+                        Logout
+                    </button>
+                </form>
+            </Authorized>
+        </AuthorizeView>
+
+    </nav>
+
+</div>
+
+@code {
+
+    protected override void OnInitialized()
+    {
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(
+        object? sender,
+        LocationChangedEventArgs e)
+    {
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+}
